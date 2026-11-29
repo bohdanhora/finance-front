@@ -22,7 +22,7 @@ export const ViewSwitcher = <T extends string>({
         <div
             role="tablist"
             className={twMerge(
-                "no-scrollbar bg-wash flex max-w-full gap-1 overflow-x-auto rounded-xl p-1 sm:inline-flex",
+                "no-scrollbar bg-wash flex max-w-full flex-wrap gap-1 rounded-xl p-1 sm:inline-flex sm:flex-nowrap sm:overflow-x-auto",
                 className,
             )}
         >
@@ -37,7 +37,7 @@ export const ViewSwitcher = <T extends string>({
                         aria-selected={active}
                         onClick={() => onChange(option.value)}
                         className={twMerge(
-                            "min-h-8 shrink-0 rounded-lg px-3 py-1.5 text-xs whitespace-nowrap transition-colors",
+                            "min-h-8 flex-auto shrink-0 rounded-lg px-3 py-1.5 text-xs whitespace-nowrap transition-colors sm:flex-none",
                             active ? "bg-surface text-ink shadow-lg" : "text-ink-muted hover:text-ink",
                         )}
                     >

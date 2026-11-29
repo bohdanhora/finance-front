@@ -108,8 +108,8 @@ export const Navbar = () => {
         <>
             {logoutPending && <Loader />}
             <header className="bg-paper/75 border-rule sticky top-0 z-40 w-full border-b backdrop-blur-xl">
-                <div className="shell flex h-15 items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
+                <div className="shell flex h-15 items-center justify-between gap-2 sm:gap-3">
+                    <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                         <Link href={Routes.HOME} aria-label="Finance" className="shrink-0">
                             <Brand wordmarkClassName="hidden xl:inline" />
                         </Link>
@@ -157,7 +157,7 @@ export const Navbar = () => {
                                 <span className="hidden md:inline">{userCurrency}</span>
                             </button>
                             {userCurrency === CURRENCY.UAH && (
-                                <div className="border-rule hidden border-l md:flex">
+                                <div className="border-rule flex border-l">
                                     <CurrencyDropdown rate={buy} />
                                 </div>
                             )}

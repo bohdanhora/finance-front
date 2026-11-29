@@ -85,7 +85,7 @@ export const PetBadge = () => {
                     type="button"
                     data-tour="streak"
                     aria-label={tStreak("badgeLabel", { days: record.current })}
-                    className="border-rule hover:border-rule-strong flex h-9 shrink-0 items-center gap-2 rounded-full border pr-3 pl-1 transition-colors"
+                    className="border-rule hover:border-rule-strong flex h-9 shrink-0 items-center gap-1.5 rounded-full border pr-2.5 pl-1 sm:gap-2 sm:pr-3 transition-colors"
                 >
                     <span
                         className={twMerge(
@@ -105,7 +105,7 @@ export const PetBadge = () => {
                             <span className="text-sm">?</span>
                         )}
                     </span>
-                    <StreakMeter tier={tier.key} live={visitedToday} className="h-3.5" />
+                    <StreakMeter tier={tier.key} live={visitedToday} className="h-3.5 max-sm:hidden" />
                     <span className="font-mono text-xs tabular-nums">{record.current}</span>
                     {pet && (
                         <span className="border-rule flex items-center gap-1 border-l pl-2 font-mono text-xs tabular-nums">

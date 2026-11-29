@@ -26,7 +26,7 @@ import { twMerge } from "lib/tw";
 import { useSetNewTransaction } from "api/main";
 import { v4 as uuidv4 } from "uuid";
 import { TransactionEnum } from "constants/index";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
 import { incomeFormSchema } from "schemas/other";
 import { useValidationMessages } from "lib/validation";
@@ -57,6 +57,10 @@ export const IncomeDialogComponent = () => {
             date: new Date(),
         },
     });
+
+    useEffect(() => {
+        if (open) form.setValue("date", new Date());
+    }, [open, form]);
 
     const resetForm = () => {
         form.reset({ value: "", description: "", date: new Date() });

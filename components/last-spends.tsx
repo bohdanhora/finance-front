@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { TransactionType, UpdateTransactionPayload } from "types/transactions";
 import { createDateString, createTimeString, formatCurrency } from "lib/utils";
@@ -10,7 +10,6 @@ import useStore from "store/general";
 import { ArrowDownUp, ArrowLeftRight, CalendarDays, Download, Pencil, Search, Trash2, X } from "lucide-react";
 import { Input } from "./ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { Pagination, PaginationContent, PaginationItem, PaginationNext, PaginationPrevious } from "./ui/pagination";
 import { twMerge } from "lib/tw";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "./ui/button";
@@ -87,7 +86,7 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
     const { mutateAsync: deleteTransaction } = useDeleteTransaction();
     const { mutateAsync: updateTransaction } = useUpdateTransaction();
 
-    const ITEMS_PER_PAGE = 10;
+    const ITEMS_PER_PAGE = 20;
 
     const cardTransactions = useMemo(
         () => transactionsForCard(store.transactions, store.selectedCardId, store.cards),
@@ -245,10 +244,26 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
 
     const paginatedTransactions = useMemo(() => {
         if (limit !== undefined) return filteredTransactions.slice(0, limit);
-        const start = (currentPage - 1) * ITEMS_PER_PAGE;
-        const end = start + ITEMS_PER_PAGE;
-        return filteredTransactions.slice(start, end);
+        return filteredTransactions.slice(0, currentPage * ITEMS_PER_PAGE);
     }, [filteredTransactions, currentPage, limit]);
+
+    const hasMore = !compact && currentPage < totalPages;
+    const sentinelRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const sentinel = sentinelRef.current;
+        if (!hasMore || !sentinel) return;
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries.some((entry) => entry.isIntersecting)) {
+                    setCurrentPage((page) => Math.min(page + 1, totalPages));
+                }
+            },
+            { rootMargin: "600px 0px" },
+        );
+        observer.observe(sentinel);
+        return () => observer.disconnect();
+    }, [hasMore, currentPage, totalPages]);
 
     const handleDeleteTransaction = async (transactionId: string) => {
         const res = await deleteTransaction({ transactionId: transactionId });
@@ -593,22 +608,10 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
                 <p className="text-ink-faint border-rule border-b py-8 text-center text-sm">{t("noMatchingTx")}</p>
             )}
 
-            {!compact && totalPages > 1 && (
-                <Pagination className="mt-5">
-                    <PaginationContent>
-                        <PaginationItem>
-                            <PaginationPrevious onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))} />
-                        </PaginationItem>
-                        <PaginationItem>
-                            <span className="px-3 font-mono text-xs tabular-nums">
-                                {currentPage} / {totalPages}
-                            </span>
-                        </PaginationItem>
-                        <PaginationItem>
-                            <PaginationNext onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))} />
-                        </PaginationItem>
-                    </PaginationContent>
-                </Pagination>
+            {hasMore && (
+                <div ref={sentinelRef} className="flex justify-center py-6" aria-hidden="true">
+                    <span className="border-rule border-t-accent size-5 animate-spin rounded-full border-2" />
+                </div>
             )}
             <EditTransactionDialog
                 transaction={editingTx}

@@ -3,6 +3,7 @@
 import { CheckCircle2, ExternalLink, Link2, NotebookPen, Pencil, Trash2, XIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { ApproxAmount } from "components/approx-amount";
 import { Button } from "components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "components/ui/dialog";
 import { CURRENCY } from "constants/index";
@@ -106,6 +107,9 @@ const GoalDetailsBody = ({
                             <p className="text-ink-faint mt-1 font-mono text-2xs tabular-nums">
                                 ≈ {goalMoney(summary.convertedTarget, summary.comparisonCurrency)}
                             </p>
+                        )}
+                        {summary.convertedTarget === null && goal.currency === CURRENCY.UAH && (
+                            <ApproxAmount value={goal.targetAmount} className="mt-1 block" />
                         )}
                     </div>
                     <p

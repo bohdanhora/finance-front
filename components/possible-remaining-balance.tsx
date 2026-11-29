@@ -6,9 +6,7 @@ import { formatCurrency, formatSignedCurrency } from "lib/utils";
 import { safeToSpend, scopeBudget, SHARED_SCOPE } from "lib/pay-cycle";
 import { findCardById, resolveCardFilter } from "lib/cards";
 import { useTranslations } from "next-intl";
-import useBankStore from "store/bank";
-import { CURRENCY } from "constants/index";
-import { convertToAllCurrencies, getCurrencySymbol } from "lib/currency";
+import { getCurrencySymbol } from "lib/currency";
 import { EssentialSpends } from "./dialogs/essential-spends";
 import { ChangeDefaultEssentials } from "./dialogs/change-default-essentials";
 import { Section, StatGrid } from "./wrappers/section";
@@ -29,13 +27,9 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
     const tSections = useTranslations("sections");
     const tHealth = useTranslations("health");
     const store = useStore();
-    const bankStore = useBankStore();
     const cardName = useCardName();
 
     const userCurrency = store.userCurrency;
-    const eurRate = bankStore.eur?.rateBuy || 0;
-    const usdRate = bankStore.usd?.rateBuy || 0;
-    const rates = useMemo(() => ({ [CURRENCY.EUR]: eurRate, [CURRENCY.USD]: usdRate }), [eurRate, usdRate]);
 
     const selectedCard = findCardById(store.cards, resolveCardFilter(store.selectedCardId, store.cards));
     const personalCard = selectedCard?.personal ? selectedCard : null;
@@ -69,8 +63,6 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
     const result = useMemo(() => safeToSpend({ scope }), [scope]);
     const scopedTransactions = scope.transactions as TransactionType[];
 
-    const currency = bankStore.currency as CURRENCY;
-    const currencySymbol = getCurrencySymbol(currency);
     const userSymbol = getCurrencySymbol(userCurrency);
 
     const money = (value: number) => (
@@ -82,15 +74,6 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
             className={value < 0 ? "text-signal" : undefined}
         />
     );
-    const alt = (value: number) =>
-        userCurrency === CURRENCY.UAH ? (
-            <AnimatedMoney
-                value={convertToAllCurrencies(value, rates)[currency] ?? 0}
-                symbol={currencySymbol}
-                format={formatSignedCurrency}
-            />
-        ) : undefined;
-
     const { cycle } = result;
 
     return (
@@ -124,20 +107,20 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                     label={tCycle("available")}
                     hint={tCycle("hintAvailable")}
                     value={money(result.available)}
-                    secondary={
-                        result.short ? <span className="text-signal">{tCycle("short")}</span> : alt(result.available)
-                    }
+                    amount={result.available}
+                    secondary={result.short ? <span className="text-signal">{tCycle("short")}</span> : undefined}
                 />
                 <StatCard
                     label={tCycle("perDay")}
                     hint={tCycle("hintPerDay")}
                     value={money(result.perDay)}
-                    secondary={alt(result.perDay)}
+                    amount={result.perDay}
                 />
                 <StatCard
                     label={tCycle("leftToday")}
                     hint={tCycle("hintLeftToday")}
                     value={money(result.leftToday)}
+                    amount={result.leftToday}
                     secondary={tCycle("spentToday", {
                         amount: `${formatCurrency(result.spentToday)} ${userSymbol}`,
                     })}

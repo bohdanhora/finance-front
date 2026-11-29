@@ -16,6 +16,7 @@ function PopoverContent({
     className,
     align = "center",
     sideOffset = 4,
+    collisionPadding = 12,
     ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
     return (
@@ -24,8 +25,9 @@ function PopoverContent({
                 data-slot="popover-content"
                 align={align}
                 sideOffset={sideOffset}
+                collisionPadding={collisionPadding}
                 className={twMerge(
-                    "bg-surface text-ink border-rule-strong rounded-2xl shadow-xl z-50 w-72 origin-(--radix-popover-content-transform-origin) border p-4 outline-hidden",
+                    "bg-surface text-ink border-rule-strong rounded-2xl shadow-xl z-50 w-72 max-w-(--radix-popover-content-available-width) origin-(--radix-popover-content-transform-origin) border p-4 outline-hidden",
                     className,
                 )}
                 {...props}

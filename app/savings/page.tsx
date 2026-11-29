@@ -358,23 +358,27 @@ const SavingsPage = () => {
                         <StatCard
                             label={t("saved")}
                             value={summaryValue(summary.saved, nativeSummary.saved)}
+                            amount={summary.saved ?? undefined}
                             secondary={summaryDetails(t("sharedPoolHint"), nativeSummary.saved)}
                             hint={t("equivalentIn", { currency: store.userCurrency.toUpperCase() })}
                         />
                         <StatCard
                             label={t("card")}
                             value={summaryValue(summary.card, nativeSummary.card)}
+                            amount={summary.card ?? undefined}
                             secondary={summaryDetails(t("bankHint"), nativeSummary.card)}
                         />
                         <StatCard
                             label={t("cash")}
                             value={summaryValue(summary.cash, nativeSummary.cash)}
+                            amount={summary.cash ?? undefined}
                             secondary={summaryDetails(t("cashHint"), nativeSummary.cash)}
                         />
                         {store.savingsGoals.length > 0 && (
                             <StatCard
                                 label={t("goalsTotal")}
                                 value={summaryValue(goalsSummary.total, goalsSummary.native)}
+                                amount={goalsSummary.total ?? undefined}
                                 secondary={summaryDetails(goalsHintText(), goalsSummary.native)}
                             />
                         )}

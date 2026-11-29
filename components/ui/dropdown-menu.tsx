@@ -20,6 +20,7 @@ function DropdownMenuTrigger({ ...props }: React.ComponentProps<typeof DropdownM
 function DropdownMenuContent({
     className,
     sideOffset = 4,
+    collisionPadding = 12,
     ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
     return (
@@ -27,6 +28,7 @@ function DropdownMenuContent({
             <DropdownMenuPrimitive.Content
                 data-slot="dropdown-menu-content"
                 sideOffset={sideOffset}
+                collisionPadding={collisionPadding}
                 className={twMerge(
                     "bg-surface text-ink border-rule-strong rounded-xl shadow-xl z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-32 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto border p-1",
                     className,

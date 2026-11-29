@@ -28,6 +28,7 @@ import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
 import { ViewSwitcher } from "components/charts/view-switcher";
 import { CategoryLimitDialog } from "components/charts/category-limit-dialog";
+import { ApproxAmount } from "components/approx-amount";
 import { TransactionType } from "types/transactions";
 
 const GROUP_LIMIT = 8;
@@ -45,12 +46,12 @@ type Props = {
     hidden: ReadonlySet<string>;
     hiddenTransactions: TransactionType[];
     onToggleTransaction: (id: string) => void;
-    onShowAllTransactions: () => void;
+    onHideTransactions: (ids: string[]) => void;
+    onShowEverything: () => void;
     limits: Record<string, number>;
     showLimits: boolean;
     onToggle: (category: string) => void;
     onShowOnly: (category: string) => void;
-    onShowAll: () => void;
     onSetLimit: (category: string, limit: number | null) => void;
     currencySymbol: string;
 };
@@ -113,7 +114,7 @@ const CategoryTrend = ({
                     </div>
                 ))}
             </div>
-            <div className="min-w-0 flex-1 text-xs">
+            <div className="min-w-48 flex-1 text-xs">
                 <p className="label">{t("lastSixMonths")}</p>
                 <p className="mt-1">
                     {average > 0 ? t("usualMonth", { amount: money(average) }) : t("noHistory")}
@@ -130,56 +131,18 @@ const CategoryTrend = ({
     );
 };
 
-const GroupList = ({
-    transactions,
-    category,
-    money,
-}: {
-    transactions: TransactionType[];
-    category: string;
-    money: (value: number) => string;
-}) => {
-    const t = useTranslations("statistics");
-    const [expanded, setExpanded] = useState(false);
-    const groups = useMemo(() => categoryDetails(transactions, category), [transactions, category]);
-    const shown = expanded ? groups : groups.slice(0, GROUP_LIMIT);
-
-    return (
-        <>
-            <ul>
-                {shown.map((group) => (
-                    <li
-                        key={group.key}
-                        className="border-rule flex items-center gap-3 border-b py-2 pr-3 last:border-b-0"
-                    >
-                        <div className="min-w-0 flex-1">
-                            <p className={twMerge("truncate text-sm", !group.label && "text-ink-faint")}>
-                                {group.label || t("noDescription")}
-                            </p>
-                            <p className="text-ink-faint mt-0.5 text-xs">
-                                {t("purchases", { count: group.count })} ·{" "}
-                                {group.count > 1
-                                    ? t("lastPurchase", { date: createDateString(new Date(group.lastDate)) })
-                                    : createDateString(new Date(group.lastDate))}
-                            </p>
-                        </div>
-                        <span className="text-ink-faint shrink-0 font-mono text-2xs tabular-nums">
-                            {group.percent}%
-                        </span>
-                        <span className="w-28 shrink-0 text-right font-mono text-xs tabular-nums">
-                            {money(group.value)}
-                        </span>
-                    </li>
-                ))}
-            </ul>
-            {groups.length > GROUP_LIMIT && (
-                <Button variant="link" size="sm" className="my-2" onClick={() => setExpanded((value) => !value)}>
-                    {expanded ? t("showLess") : t("showAllGroups", { count: groups.length })}
-                </Button>
-            )}
-        </>
-    );
-};
+const HideButton = ({ label, onClick, className }: { label: string; onClick: () => void; className?: string }) => (
+    <Button
+        variant="ghost"
+        size="icon-sm"
+        className={twMerge("text-ink-faint hover:text-ink shrink-0", className)}
+        aria-label={label}
+        title={label}
+        onClick={onClick}
+    >
+        <EyeOff className="size-4" />
+    </Button>
+);
 
 const PurchaseRow = ({
     tx,
@@ -187,34 +150,283 @@ const PurchaseRow = ({
     categoryLabel,
     onHide,
     hideLabel,
+    compact = false,
 }: {
     tx: TransactionType;
     money: (value: number) => string;
     categoryLabel: (category: string) => string;
     onHide: (id: string) => void;
     hideLabel: string;
+    compact?: boolean;
 }) => (
-    <li className="group border-rule flex items-center gap-3 border-b py-2.5 last:border-b-0">
-        <CategoryBadge category={tx.categorie} className="size-8 rounded-lg" iconClassName="size-4" />
+    <li className="border-rule flex items-center gap-3 border-b py-2.5 last:border-b-0">
+        {!compact && <CategoryBadge category={tx.categorie} className="size-8 rounded-lg" iconClassName="size-4" />}
         <div className="min-w-0 flex-1">
             <p className="truncate text-sm">{tx.description || categoryLabel(tx.categorie)}</p>
             <p className="text-ink-faint mt-0.5 text-xs">
-                {categoryLabel(tx.categorie)} · {createDateString(new Date(tx.date))}
+                {compact
+                    ? createDateString(new Date(tx.date))
+                    : `${categoryLabel(tx.categorie)} · ${createDateString(new Date(tx.date))}`}
             </p>
         </div>
         <span className="shrink-0 font-mono text-xs tabular-nums">-{money(tx.value)}</span>
-        <Button
-            variant="ghost"
-            size="icon-sm"
-            className="text-ink-faint shrink-0 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
-            aria-label={hideLabel}
-            title={hideLabel}
-            onClick={() => onHide(tx.id)}
-        >
-            <EyeOff className="size-4" />
-        </Button>
+        <HideButton label={hideLabel} onClick={() => onHide(tx.id)} />
     </li>
 );
+
+const GroupList = ({
+    transactions,
+    category,
+    money,
+    categoryLabel,
+    onHide,
+    onHideMany,
+    footer,
+}: {
+    transactions: TransactionType[];
+    category: string;
+    money: (value: number) => string;
+    categoryLabel: (category: string) => string;
+    onHide: (id: string) => void;
+    onHideMany: (ids: string[]) => void;
+    footer?: React.ReactNode;
+}) => {
+    const t = useTranslations("statistics");
+    const [expanded, setExpanded] = useState(false);
+    const [openGroup, setOpenGroup] = useState<string | null>(null);
+    const groups = useMemo(() => categoryDetails(transactions, category), [transactions, category]);
+    const members = useMemo(() => {
+        const map = new Map<string, TransactionType[]>();
+        transactions
+            .filter((tx) => tx.categorie === category && tx.transactionType === TransactionEnum.EXPENSE)
+            .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+            .forEach((tx) => {
+                const key = descriptionKey(tx.description ?? "");
+                map.set(key, [...(map.get(key) ?? []), tx]);
+            });
+        return map;
+    }, [transactions, category]);
+    const shown = expanded ? groups : groups.slice(0, GROUP_LIMIT);
+    const hasMore = groups.length > GROUP_LIMIT;
+
+    return (
+        <>
+            <ul>
+                {shown.map((group) => {
+                    const items = members.get(group.key) ?? [];
+                    const several = items.length > 1;
+                    const isOpen = several && openGroup === group.key;
+                    return (
+                        <li key={group.key} className="border-rule border-b last:border-b-0">
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    disabled={!several}
+                                    aria-expanded={several ? isOpen : undefined}
+                                    onClick={() =>
+                                        setOpenGroup((current) => (current === group.key ? null : group.key))
+                                    }
+                                    className="enabled:hover:bg-wash flex min-w-0 flex-1 items-center gap-3 rounded-lg py-2 pr-1 text-left transition-colors enabled:cursor-pointer"
+                                >
+                                    <div className="min-w-0 flex-1">
+                                        <p className={twMerge("truncate text-sm", !group.label && "text-ink-faint")}>
+                                            {group.label || t("noDescription")}
+                                        </p>
+                                        <p className="text-ink-faint mt-0.5 flex items-center gap-1 text-xs">
+                                            <span className="min-w-0">
+                                                {t("purchases", { count: group.count })} ·{" "}
+                                                {several
+                                                    ? t("lastPurchase", {
+                                                          date: createDateString(new Date(group.lastDate)),
+                                                      })
+                                                    : createDateString(new Date(group.lastDate))}
+                                            </span>
+                                            {several && (
+                                                <ChevronDown
+                                                    className={twMerge(
+                                                        "size-3 shrink-0 transition-transform",
+                                                        isOpen && "text-accent rotate-180",
+                                                    )}
+                                                />
+                                            )}
+                                        </p>
+                                    </div>
+                                    <span className="text-ink-faint shrink-0 font-mono max-sm:hidden text-2xs tabular-nums">
+                                        {group.percent}%
+                                    </span>
+                                    <span className="shrink-0 sm:w-28 text-right font-mono text-xs tabular-nums">
+                                        {money(group.value)}
+                                    </span>
+                                </button>
+                                <HideButton
+                                    className="size-9"
+                                    label={several ? t("hideGroup") : t("hideTransaction")}
+                                    onClick={() => onHideMany(items.map((tx) => tx.id))}
+                                />
+                            </div>
+                            {isOpen && (
+                                <ul className="border-rule mb-2 border-l pl-4">
+                                    {items.map((tx) => (
+                                        <PurchaseRow
+                                            key={tx.id}
+                                            tx={tx}
+                                            money={money}
+                                            categoryLabel={categoryLabel}
+                                            onHide={onHide}
+                                            hideLabel={t("hideTransaction")}
+                                            compact
+                                        />
+                                    ))}
+                                </ul>
+                            )}
+                        </li>
+                    );
+                })}
+            </ul>
+            {(hasMore || footer) && (
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 py-2">
+                    {hasMore && (
+                        <Button variant="link" size="sm" onClick={() => setExpanded((value) => !value)}>
+                            {expanded ? t("showLess") : t("showAllGroups", { count: groups.length })}
+                        </Button>
+                    )}
+                    {footer}
+                </div>
+            )}
+        </>
+    );
+};
+
+const HiddenPanel = ({
+    categories,
+    transactions,
+    total,
+    money,
+    categoryLabel,
+    onShowCategory,
+    onShowTransaction,
+    onShowEverything,
+}: {
+    categories: { name: string; value: number }[];
+    transactions: TransactionType[];
+    total: number;
+    money: (value: number) => string;
+    categoryLabel: (category: string) => string;
+    onShowCategory: (category: string) => void;
+    onShowTransaction: (id: string) => void;
+    onShowEverything: () => void;
+}) => {
+    const t = useTranslations("statistics");
+    const [open, setOpen] = useState(false);
+    const summary = [
+        categories.length ? t("hiddenCategoriesCount", { count: categories.length }) : null,
+        transactions.length ? t("hiddenOperationsCount", { count: transactions.length }) : null,
+    ]
+        .filter(Boolean)
+        .join(" · ");
+
+    const returnButton = (label: string, onClick: () => void) => (
+        <Button
+            variant="ghost"
+            size="sm"
+            className="text-ink-muted hover:text-accent shrink-0"
+            aria-label={label}
+            title={label}
+            onClick={onClick}
+        >
+            <Eye className="size-3.5" />
+            <span className="max-sm:hidden">{t("returnItem")}</span>
+        </Button>
+    );
+
+    const row = (
+        key: string,
+        category: string,
+        title: string,
+        subtitle: string | null,
+        amount: string,
+        onReturn: () => void,
+    ) => (
+        <li key={key} className="border-rule flex items-center gap-3 border-b py-1.5 last:border-b-0">
+            <CategoryBadge category={category} className="size-8 rounded-lg opacity-60" iconClassName="size-4" />
+            <div className="min-w-0 flex-1">
+                <p className="text-ink-muted truncate text-sm">{title}</p>
+                {subtitle && <p className="text-ink-faint mt-0.5 truncate text-xs">{subtitle}</p>}
+            </div>
+            <span className="text-ink-faint shrink-0 font-mono text-xs tabular-nums">{amount}</span>
+            {returnButton(t("showCategory"), onReturn)}
+        </li>
+    );
+
+    return (
+        <div className="border-rule mt-6 rounded-card border">
+            <div className="flex items-center gap-2 p-2 pl-3">
+                <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setOpen((value) => !value)}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-1 text-left"
+                >
+                    <span className="bg-wash text-ink-faint flex size-8 shrink-0 items-center justify-center rounded-lg">
+                        <EyeOff className="size-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline gap-2 text-sm">
+                            <span className="truncate">{t("excludedTitle")}</span>
+                            <span className="text-ink-muted shrink-0 font-mono text-xs tabular-nums">
+                                {money(total)}
+                            </span>
+                        </span>
+                        <span className="text-ink-faint block truncate text-xs">{summary}</span>
+                    </span>
+                    <ChevronDown
+                        className={twMerge(
+                            "text-ink-faint size-4 shrink-0 transition-transform",
+                            open && "text-accent rotate-180",
+                        )}
+                    />
+                </button>
+                <Button variant="outline" size="sm" className="shrink-0" onClick={onShowEverything}>
+                    {t("returnAll")}
+                </Button>
+            </div>
+            {open && (
+                <div className="border-rule border-t px-3 pb-3">
+                    {categories.length > 0 && (
+                        <>
+                            <p className="label mt-3 mb-1">{t("hiddenCategoriesTitle")}</p>
+                            <ul>
+                                {categories.map((cat) =>
+                                    row(cat.name, cat.name, categoryLabel(cat.name), null, money(cat.value), () =>
+                                        onShowCategory(cat.name),
+                                    ),
+                                )}
+                            </ul>
+                        </>
+                    )}
+                    {transactions.length > 0 && (
+                        <>
+                            <p className="label mt-3 mb-1">{t("hiddenTransactionsTitle")}</p>
+                            <ul>
+                                {transactions.map((tx) =>
+                                    row(
+                                        tx.id,
+                                        tx.categorie,
+                                        tx.description || categoryLabel(tx.categorie),
+                                        `${categoryLabel(tx.categorie)} · ${createDateString(new Date(tx.date))}`,
+                                        `${tx.transactionType === TransactionEnum.EXPENSE ? "-" : "+"}${money(tx.value)}`,
+                                        () => onShowTransaction(tx.id),
+                                    ),
+                                )}
+                            </ul>
+                        </>
+                    )}
+                    <p className="text-ink-faint mt-3 text-xs">{t("excludedHint")}</p>
+                </div>
+            )}
+        </div>
+    );
+};
 
 export const CategoryBreakdown = ({
     transactions,
@@ -225,12 +437,12 @@ export const CategoryBreakdown = ({
     hidden,
     hiddenTransactions,
     onToggleTransaction,
-    onShowAllTransactions,
+    onHideTransactions,
+    onShowEverything,
     limits,
     showLimits,
     onToggle,
     onShowOnly,
-    onShowAll,
     onSetLimit,
     currencySymbol,
 }: Props) => {
@@ -324,7 +536,7 @@ export const CategoryBreakdown = ({
                 </div>
             </div>
 
-            <div className="border-rule flex flex-wrap items-baseline justify-between gap-3 border-b pb-3">
+            <div className="border-rule flex flex-wrap items-end justify-between gap-3 border-b pb-3">
                 <span className="label">
                     {query.trim()
                         ? t("foundTotal", { count: expenses.length })
@@ -332,8 +544,11 @@ export const CategoryBreakdown = ({
                           ? t("expenseCounted")
                           : t("expense")}
                 </span>
-                <span className="figure text-figure">
-                    {formatCurrency(total)} <span className="text-ink-faint">{currencySymbol}</span>
+                <span className="flex flex-col items-end gap-0.5">
+                    <span className="figure text-figure">
+                        {formatCurrency(total)} <span className="text-ink-faint">{currencySymbol}</span>
+                    </span>
+                    <ApproxAmount value={total} />
                 </span>
             </div>
 
@@ -374,8 +589,15 @@ export const CategoryBreakdown = ({
                                                   },
                                               ]
                                             : []),
-                                        ...(hidden.size
-                                            ? [{ key: "all", label: t("showAll"), icon: <Eye />, onSelect: onShowAll }]
+                                        ...(anythingHidden
+                                            ? [
+                                                  {
+                                                      key: "all",
+                                                      label: t("showAll"),
+                                                      icon: <Eye />,
+                                                      onSelect: onShowEverything,
+                                                  },
+                                              ]
                                             : []),
                                     ]}
                                 >
@@ -458,18 +680,26 @@ export const CategoryBreakdown = ({
                                                 month={historyMonth}
                                                 money={money}
                                             />
-                                            <GroupList transactions={searched} category={cat.name} money={money} />
-                                            {showLimits && (
-                                                <Button
-                                                    variant="link"
-                                                    size="sm"
-                                                    className="my-2"
-                                                    onClick={() => setLimitFor(cat.name)}
-                                                >
-                                                    <Gauge />
-                                                    {limit ? t("editLimit") : t("setLimit")}
-                                                </Button>
-                                            )}
+                                            <GroupList
+                                                transactions={searched}
+                                                category={cat.name}
+                                                money={money}
+                                                categoryLabel={categoryLabel}
+                                                onHide={onToggleTransaction}
+                                                onHideMany={onHideTransactions}
+                                                footer={
+                                                    showLimits && (
+                                                        <Button
+                                                            variant="link"
+                                                            size="sm"
+                                                            onClick={() => setLimitFor(cat.name)}
+                                                        >
+                                                            <Gauge />
+                                                            {limit ? t("editLimit") : t("setLimit")}
+                                                        </Button>
+                                                    )
+                                                }
+                                            />
                                         </div>
                                     </li>
                                 )}
@@ -515,10 +745,10 @@ export const CategoryBreakdown = ({
                                                 {group.categories.map(categoryLabel).join(", ")}
                                             </p>
                                         </div>
-                                        <span className="text-ink-faint shrink-0 font-mono text-2xs tabular-nums">
+                                        <span className="text-ink-faint shrink-0 font-mono max-sm:hidden text-2xs tabular-nums">
                                             {group.percent}%
                                         </span>
-                                        <span className="w-28 shrink-0 text-right font-mono text-xs tabular-nums">
+                                        <span className="shrink-0 sm:w-28 text-right font-mono text-xs tabular-nums">
                                             {money(group.value)}
                                         </span>
                                     </button>
@@ -582,91 +812,16 @@ export const CategoryBreakdown = ({
             )}
 
             {anythingHidden && (
-                <div className="mt-6">
-                    <div className="border-rule flex flex-wrap items-center justify-between gap-3 border-b pb-2">
-                        <span className="label">
-                            {t("excludedTitle")} · {money(excluded.total + hiddenSpent)}
-                        </span>
-                        <Button
-                            variant="link"
-                            size="sm"
-                            onClick={() => {
-                                if (excluded.categories.length) onShowAll();
-                                if (hiddenTransactions.length) onShowAllTransactions();
-                            }}
-                        >
-                            {t("showAll")}
-                        </Button>
-                    </div>
-                    <ul>
-                        {excluded.categories.map((cat) => (
-                            <li
-                                key={cat.name}
-                                className="border-rule text-ink-faint flex items-center gap-3 border-b py-2"
-                            >
-                                <CategoryBadge
-                                    category={cat.name}
-                                    className="size-8 rounded-lg opacity-50"
-                                    iconClassName="size-4"
-                                />
-                                <span className="min-w-0 flex-1 truncate text-sm line-through">
-                                    {categoryLabel(cat.name)}
-                                </span>
-                                <span className="shrink-0 font-mono text-xs tabular-nums">{money(cat.value)}</span>
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label={t("showCategory")}
-                                    title={t("showCategory")}
-                                    onClick={() => onToggle(cat.name)}
-                                >
-                                    <Eye className="size-4" />
-                                </Button>
-                            </li>
-                        ))}
-                    </ul>
-                    {hiddenTransactions.length > 0 && (
-                        <>
-                            <p className="label mt-4 mb-1">{t("hiddenTransactionsTitle")}</p>
-                            <ul>
-                                {hiddenTransactions.map((tx) => (
-                                    <li
-                                        key={tx.id}
-                                        className="border-rule text-ink-faint flex items-center gap-3 border-b py-2"
-                                    >
-                                        <CategoryBadge
-                                            category={tx.categorie}
-                                            className="size-8 rounded-lg opacity-50"
-                                            iconClassName="size-4"
-                                        />
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate text-sm line-through">
-                                                {tx.description || categoryLabel(tx.categorie)}
-                                            </p>
-                                            <p className="mt-0.5 text-xs">
-                                                {categoryLabel(tx.categorie)} · {createDateString(new Date(tx.date))}
-                                            </p>
-                                        </div>
-                                        <span className="shrink-0 font-mono text-xs tabular-nums">
-                                            {tx.transactionType === TransactionEnum.EXPENSE ? "-" : "+"}
-                                            {money(tx.value)}
-                                        </span>
-                                        <Button
-                                            variant="ghost"
-                                            size="icon-sm"
-                                            aria-label={t("showCategory")}
-                                            title={t("showCategory")}
-                                            onClick={() => onToggleTransaction(tx.id)}
-                                        >
-                                            <Eye className="size-4" />
-                                        </Button>
-                                    </li>
-                                ))}
-                            </ul>
-                        </>
-                    )}
-                    <p className="text-ink-faint mt-2 text-xs">{t("excludedHint")}</p>
-                </div>
+                <HiddenPanel
+                    categories={excluded.categories}
+                    transactions={hiddenTransactions}
+                    total={excluded.total + hiddenSpent}
+                    money={money}
+                    categoryLabel={categoryLabel}
+                    onShowCategory={onToggle}
+                    onShowTransaction={onToggleTransaction}
+                    onShowEverything={onShowEverything}
+                />
             )}
 
             <CategoryLimitDialog

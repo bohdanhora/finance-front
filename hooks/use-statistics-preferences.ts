@@ -73,9 +73,13 @@ export const useStatisticsPreferences = () => {
         }
     }, [data]);
 
+    const latest = useRef(preferences);
+    latest.current = preferences;
+
     const save = useCallback(
         (next: StatisticsPreferences) => {
             const clean = sanitize(next);
+            latest.current = clean;
             setPreferences(clean);
             writeCache(clean);
             queryClient.setQueryData<ConnectionsResponse>(CONNECTIONS_QUERY_KEY, (current) =>
@@ -86,34 +90,41 @@ export const useStatisticsPreferences = () => {
         [queryClient],
     );
 
+    const update = useCallback(
+        (change: (current: StatisticsPreferences) => Partial<StatisticsPreferences>) =>
+            save({ ...latest.current, ...change(latest.current) }),
+        [save],
+    );
+
     const hidden = useMemo(() => new Set(preferences.hiddenCategories), [preferences.hiddenCategories]);
 
     const hiddenTransactions = useMemo(() => new Set(preferences.hiddenTransactions), [preferences.hiddenTransactions]);
 
     const toggleTransaction = useCallback(
         (id: string) =>
-            save({
-                ...preferences,
-                hiddenTransactions: hiddenTransactions.has(id)
-                    ? preferences.hiddenTransactions.filter((item) => item !== id)
-                    : [...preferences.hiddenTransactions, id],
-            }),
-        [hiddenTransactions, preferences, save],
+            update((current) => ({
+                hiddenTransactions: current.hiddenTransactions.includes(id)
+                    ? current.hiddenTransactions.filter((item) => item !== id)
+                    : [...current.hiddenTransactions, id],
+            })),
+        [update],
     );
 
-    const setHidden = useCallback(
-        (hiddenCategories: string[]) => save({ ...preferences, hiddenCategories }),
-        [preferences, save],
+    const hideTransactions = useCallback(
+        (ids: string[]) => update((current) => ({ hiddenTransactions: [...current.hiddenTransactions, ...ids] })),
+        [update],
     );
+
+    const setHidden = useCallback((hiddenCategories: string[]) => update(() => ({ hiddenCategories })), [update]);
 
     const toggle = useCallback(
         (category: string) =>
-            setHidden(
-                hidden.has(category)
-                    ? preferences.hiddenCategories.filter((item) => item !== category)
-                    : [...preferences.hiddenCategories, category],
-            ),
-        [hidden, preferences.hiddenCategories, setHidden],
+            update((current) => ({
+                hiddenCategories: current.hiddenCategories.includes(category)
+                    ? current.hiddenCategories.filter((item) => item !== category)
+                    : [...current.hiddenCategories, category],
+            })),
+        [update],
     );
 
     const showOnly = useCallback(
@@ -122,20 +133,23 @@ export const useStatisticsPreferences = () => {
     );
 
     const setLimit = useCallback(
-        (category: string, limit: number | null) => {
-            const categoryLimits = { ...preferences.categoryLimits };
-            if (limit && limit > 0) categoryLimits[category] = Math.round(limit * 100) / 100;
-            else delete categoryLimits[category];
-            save({ ...preferences, categoryLimits });
-        },
-        [preferences, save],
+        (category: string, limit: number | null) =>
+            update((current) => {
+                const categoryLimits = { ...current.categoryLimits };
+                if (limit && limit > 0) categoryLimits[category] = Math.round(limit * 100) / 100;
+                else delete categoryLimits[category];
+                return { categoryLimits };
+            }),
+        [update],
     );
 
     return {
         hidden,
         hiddenTransactions,
         toggleTransaction,
-        showAllTransactions: () => save({ ...preferences, hiddenTransactions: [] }),
+        hideTransactions,
+        showAllTransactions: () => update(() => ({ hiddenTransactions: [] })),
+        showEverything: () => update(() => ({ hiddenCategories: [], hiddenTransactions: [] })),
         limits: preferences.categoryLimits,
         toggle,
         showOnly,

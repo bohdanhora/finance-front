@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { enUS, ru, uk } from "date-fns/locale";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import type { DateRange } from "react-day-picker";
 
 import { Button } from "components/ui/button";
-import { Input } from "components/ui/input";
-import { Label } from "components/ui/label";
+import { Calendar } from "components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "components/ui/select";
 import { getIntlLocale } from "lib/date-locale";
@@ -47,6 +48,63 @@ export const usePeriodLabel = () => {
     };
 };
 
+const parseKey = (key: string) => {
+    const [year, month, day] = key.split("-").map(Number);
+    return new Date(year, month - 1, day);
+};
+
+const RangeCalendar = ({
+    period,
+    today,
+    earliest,
+    onApply,
+}: {
+    period: Period;
+    today: string;
+    earliest?: string;
+    onApply: (from: string, to: string) => void;
+}) => {
+    const t = useTranslations("statistics");
+    const locale = useLocale();
+    const intl = getIntlLocale(locale);
+    const dateLocale = locale === "ru" ? ru : locale === "ua" ? uk : enUS;
+    const [range, setRange] = useState<DateRange | undefined>(() => ({
+        from: parseKey(period.start),
+        to: parseKey(period.end > today ? today : period.end),
+    }));
+    const todayDate = parseKey(today);
+    const format = new Intl.DateTimeFormat(intl, { day: "numeric", month: "short", year: "numeric" });
+
+    return (
+        <div className="grid">
+            <Calendar
+                mode="range"
+                selected={range}
+                onSelect={setRange}
+                defaultMonth={range?.to ?? todayDate}
+                disabled={[{ after: todayDate }, ...(earliest ? [{ before: parseKey(earliest) }] : [])]}
+                locale={dateLocale}
+                weekStartsOn={locale === "en" ? 0 : 1}
+                captionLayout="dropdown"
+                startMonth={new Date(earliest ? parseKey(earliest).getFullYear() : 2000, 0, 1)}
+                endMonth={new Date(todayDate.getFullYear(), 11, 31)}
+            />
+            <div className="border-rule flex items-center justify-between gap-3 border-t px-4 py-3 sm:px-5">
+                <span className="text-ink-muted min-w-0 truncate text-xs tabular-nums">
+                    {range?.from ? format.format(range.from) : "..."} - {range?.to ? format.format(range.to) : "..."}
+                </span>
+                <Button
+                    size="sm"
+                    disabled={!range?.from}
+                    onClick={() => range?.from && onApply(toDateKey(range.from), toDateKey(range.to ?? range.from))}
+                >
+                    {t("applyPeriod")}
+                </Button>
+            </div>
+        </div>
+    );
+};
+
 export const PeriodPicker = ({
     period,
     onChange,
@@ -62,13 +120,6 @@ export const PeriodPicker = ({
     const label = usePeriodLabel();
     const today = toDateKey(new Date());
     const [rangeOpen, setRangeOpen] = useState(false);
-    const [from, setFrom] = useState(period.start);
-    const [to, setTo] = useState(period.end);
-
-    useEffect(() => {
-        setFrom(period.start);
-        setTo(period.end);
-    }, [period.start, period.end]);
 
     const changeKind = (kind: PeriodKind) => {
         if (kind === "custom") {
@@ -84,12 +135,6 @@ export const PeriodPicker = ({
         onChange(periodOf(kind as CalendarKind, anchor));
     };
 
-    const labelBox = (
-        <span className="flex min-w-0 flex-1 items-center justify-center px-2 text-center text-sm font-medium first-letter:uppercase sm:w-52 sm:flex-none">
-            <span className="truncate">{label(period)}</span>
-        </span>
-    );
-
     return (
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             <Select value={period.kind} onValueChange={(value) => changeKind(value as PeriodKind)}>
@@ -104,66 +149,45 @@ export const PeriodPicker = ({
                     ))}
                 </SelectContent>
             </Select>
-            <div className="border-rule flex h-10 min-w-0 flex-1 items-stretch border sm:flex-none">
+            <div className="border-rule flex h-10 min-w-0 flex-1 items-stretch overflow-hidden rounded-xl border sm:flex-none">
                 <Button
                     variant="ghost"
                     size="icon"
-                    className="h-full"
+                    className="h-full rounded-none"
                     aria-label={t("previousPeriod")}
                     disabled={!!earliest && period.start <= earliest}
                     onClick={() => onChange(shiftPeriod(period, -1))}
                 >
                     <ChevronLeft className="size-4" />
                 </Button>
-                <span className="border-rule flex min-w-0 flex-1 border-x">
-                    {period.kind === "custom" ? (
-                        <Popover open={rangeOpen} onOpenChange={setRangeOpen}>
-                            <PopoverTrigger asChild>
-                                <button type="button" className="hover:bg-wash flex min-w-0 flex-1 cursor-pointer">
-                                    {labelBox}
-                                </button>
-                            </PopoverTrigger>
-                            <PopoverContent align="end" className="grid gap-3">
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="period-from">{t("periodFrom")}</Label>
-                                    <Input
-                                        id="period-from"
-                                        type="date"
-                                        value={from}
-                                        max={to}
-                                        onChange={(event) => setFrom(event.target.value)}
-                                    />
-                                </div>
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="period-to">{t("periodTo")}</Label>
-                                    <Input
-                                        id="period-to"
-                                        type="date"
-                                        value={to}
-                                        min={from}
-                                        max={today}
-                                        onChange={(event) => setTo(event.target.value)}
-                                    />
-                                </div>
-                                <Button
-                                    disabled={!from || !to}
-                                    onClick={() => {
-                                        onChange(customPeriod(from, to));
-                                        setRangeOpen(false);
-                                    }}
-                                >
-                                    {t("applyPeriod")}
-                                </Button>
-                            </PopoverContent>
-                        </Popover>
-                    ) : (
-                        labelBox
-                    )}
-                </span>
+                <Popover open={rangeOpen} onOpenChange={setRangeOpen}>
+                    <PopoverTrigger asChild>
+                        <button
+                            type="button"
+                            aria-label={t("period.custom")}
+                            className="border-rule hover:bg-wash flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 border-x px-2 text-center text-sm font-medium transition-colors sm:w-52 sm:flex-none"
+                        >
+                            <CalendarDays className="text-ink-faint size-3.5 shrink-0" />
+                            <span className="truncate first-letter:uppercase">{label(period)}</span>
+                        </button>
+                    </PopoverTrigger>
+                    <PopoverContent align="end" sideOffset={8} className="w-auto overflow-hidden p-0">
+                        <RangeCalendar
+                            key={`${period.start}-${period.end}`}
+                            period={period}
+                            today={today}
+                            earliest={earliest}
+                            onApply={(from, to) => {
+                                onChange(customPeriod(from, to));
+                                setRangeOpen(false);
+                            }}
+                        />
+                    </PopoverContent>
+                </Popover>
                 <Button
                     variant="ghost"
                     size="icon"
-                    className="h-full"
+                    className="h-full rounded-none"
                     aria-label={t("nextPeriod")}
                     disabled={period.end >= today}
                     onClick={() => onChange(shiftPeriod(period, 1))}

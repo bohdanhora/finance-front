@@ -87,6 +87,10 @@ export const ExpenseDialogComponent = () => {
         defaultValues: getEmptyValues(),
     });
 
+    useEffect(() => {
+        if (open) form.setValue("date", new Date());
+    }, [open, form]);
+
     const resetForm = () => {
         form.reset(getEmptyValues());
     };

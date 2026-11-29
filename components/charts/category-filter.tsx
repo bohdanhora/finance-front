@@ -19,10 +19,20 @@ type Props = {
     hidden: ReadonlySet<string>;
     onToggle: (category: string) => void;
     onChange: (hidden: string[]) => void;
+    hiddenTransactions: number;
+    onShowEverything: () => void;
     currencySymbol: string;
 };
 
-export const CategoryFilter = ({ periodTransactions, hidden, onToggle, onChange, currencySymbol }: Props) => {
+export const CategoryFilter = ({
+    periodTransactions,
+    hidden,
+    onToggle,
+    onChange,
+    hiddenTransactions,
+    onShowEverything,
+    currencySymbol,
+}: Props) => {
     const t = useTranslations("statistics");
     const tCat = useTranslations("categories");
 
@@ -77,8 +87,18 @@ export const CategoryFilter = ({ periodTransactions, hidden, onToggle, onChange,
                         })}
                     </ul>
                 )}
+                {hiddenTransactions > 0 && (
+                    <p className="border-rule text-ink-faint border-t px-4 py-2 text-xs">
+                        {t("hiddenTransactionsTitle")}: {t("hiddenOperationsCount", { count: hiddenTransactions })}
+                    </p>
+                )}
                 <div className="border-rule flex border-t">
-                    <Button variant="ghost" className="flex-1" disabled={!hidden.size} onClick={() => onChange([])}>
+                    <Button
+                        variant="ghost"
+                        className="flex-1"
+                        disabled={!hidden.size && !hiddenTransactions}
+                        onClick={onShowEverything}
+                    >
                         {t("showAll")}
                     </Button>
                     <Button

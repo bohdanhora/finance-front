@@ -10,6 +10,7 @@ import { SavingsGoal, SavingsOperation } from "types/transactions";
 import { SavingsGoalCover } from "./goal-cover";
 import { GoalRates, getGoalSummary, goalMoney } from "./goal-summary";
 import { SavingsSitePrices } from "./site-prices";
+import { ApproxAmount } from "components/approx-amount";
 
 type Props = {
     goal: SavingsGoal;
@@ -57,6 +58,9 @@ export const SavingsGoalCard = ({ goal, operations, rates, displayCurrency, onOp
                             <p className="text-ink-faint mt-1 font-mono text-2xs tabular-nums">
                                 ≈ {goalMoney(summary.convertedTarget, summary.comparisonCurrency)}
                             </p>
+                        )}
+                        {summary.convertedTarget === null && goal.currency === CURRENCY.UAH && (
+                            <ApproxAmount value={goal.targetAmount} className="mt-1 block" />
                         )}
                         <SavingsSitePrices goal={goal} links={links} rates={rates} className="mt-1.5" />
                     </div>

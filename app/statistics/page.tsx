@@ -128,6 +128,10 @@ const StatisticsPage = () => {
         preferences.toggleTransaction(id);
         toast.success(t("transactionHidden"));
     };
+    const hideTransactions = (ids: string[]) => {
+        preferences.hideTransactions(ids);
+        toast.success(ids.length > 1 ? t("groupHidden") : t("transactionHidden"));
+    };
     const hideOrReturn = (id: string) =>
         preferences.hiddenTransactions.has(id) ? preferences.toggleTransaction(id) : hideTransaction(id);
     const inPeriod = useMemo(() => filterByPeriod(visibleTransactions, period), [visibleTransactions, period]);
@@ -243,6 +247,7 @@ const StatisticsPage = () => {
         <StatCard
             label={isMonth ? t("monthResult") : t("periodResult")}
             hint={t("monthResultExplanation")}
+            amount={result.net}
             value={
                 <AnimatedMoney
                     value={Math.abs(result.net)}
@@ -273,6 +278,7 @@ const StatisticsPage = () => {
             label={isMonth ? t("forecastMonth") : t("forecastPeriod")}
             hint={t("forecastExplanation")}
             value={animatedMoney(forecast.expense)}
+            amount={forecast.expense}
             secondary={
                 forecast.income <= 0
                     ? t("forecastNoIncome")
@@ -286,6 +292,7 @@ const StatisticsPage = () => {
         <StatCard
             label={t("busiestDay")}
             value={animatedMoney(busiest?.value ?? 0)}
+            amount={busiest?.value ?? 0}
             secondary={busiest ? createDateString(new Date(`${busiest.date}T00:00:00`)) : undefined}
         />
     );
@@ -314,10 +321,11 @@ const StatisticsPage = () => {
                     />
 
                     <StatGrid>
-                        <StatCard label={t("income")} value={animatedMoney(totals.income)} />
+                        <StatCard label={t("income")} value={animatedMoney(totals.income)} amount={totals.income} />
                         <StatCard
                             label={t("expense")}
                             value={animatedMoney(totals.expense)}
+                            amount={totals.expense}
                             secondary={
                                 preferences.hidden.size
                                     ? t("withoutCategories", { count: preferences.hidden.size })
@@ -342,6 +350,8 @@ const StatisticsPage = () => {
                                     hidden={preferences.hidden}
                                     onToggle={preferences.toggle}
                                     onChange={preferences.setHidden}
+                                    hiddenTransactions={hiddenInPeriod.length}
+                                    onShowEverything={preferences.showEverything}
                                     currencySymbol={symbol}
                                 />
                                 <ViewSwitcher
@@ -378,16 +388,18 @@ const StatisticsPage = () => {
                                     periodTransactions={periodTransactions}
                                     previousTransactions={inPrevious}
                                     historyTransactions={visibleTransactions}
-                                    historyMonth={toMonthKey(period.end)}
+                                    historyMonth={toMonthKey(
+                                        period.end > toDateKey(new Date()) ? new Date() : period.end,
+                                    )}
                                     hidden={preferences.hidden}
                                     hiddenTransactions={hiddenInPeriod}
                                     onToggleTransaction={hideOrReturn}
-                                    onShowAllTransactions={preferences.showAllTransactions}
+                                    onHideTransactions={hideTransactions}
+                                    onShowEverything={preferences.showEverything}
                                     limits={preferences.limits}
                                     showLimits={isMonth || period.kind === "cycle"}
                                     onToggle={preferences.toggle}
                                     onShowOnly={showOnlyCategory}
-                                    onShowAll={preferences.showAll}
                                     onSetLimit={preferences.setLimit}
                                     currencySymbol={symbol}
                                 />
@@ -489,18 +501,21 @@ const StatisticsPage = () => {
                             <StatCard
                                 label={t("averagePurchase")}
                                 value={animatedMoney(purchases.averageExpense)}
+                                amount={purchases.averageExpense}
                                 secondary={t("averagePurchaseHint", { count: purchases.count })}
                                 hint={t("averagePurchaseExplanation")}
                             />
                             <StatCard
                                 label={t("medianPurchase")}
                                 value={animatedMoney(purchases.medianExpense)}
+                                amount={purchases.medianExpense}
                                 secondary={t("medianPurchaseHint")}
                                 hint={t("medianPurchaseExplanation")}
                             />
                             <StatCard
                                 label={t("averagePerDay")}
                                 value={animatedMoney(dailyAverage)}
+                                amount={dailyAverage}
                                 secondary={t("averagePerDayHint", { count: daysInCalculation })}
                                 hint={t("averagePerDayExplanation")}
                             />
@@ -525,6 +540,7 @@ const StatisticsPage = () => {
                             <StatCard
                                 label={t("largestExpense")}
                                 value={animatedMoney(purchases.largestExpense ? purchases.largestExpense.value : 0)}
+                                amount={purchases.largestExpense ? purchases.largestExpense.value : 0}
                                 secondary={
                                     purchases.largestExpense
                                         ? purchases.largestExpense.description ||
@@ -547,12 +563,14 @@ const StatisticsPage = () => {
                                     tone="accent"
                                     label={t("essentialSpent")}
                                     value={animatedMoney(split.essential)}
+                                    amount={split.essential}
                                     secondary={t("shareOfSpending", { percent: essentialShare })}
                                     hint={t("essentialSpentExplanation")}
                                 />
                                 <StatCard
                                     label={t("flexibleSpent")}
                                     value={animatedMoney(split.flexible)}
+                                    amount={split.flexible}
                                     secondary={t("shareOfSpending", { percent: 100 - essentialShare })}
                                 />
                                 <StatCard
@@ -563,6 +581,7 @@ const StatisticsPage = () => {
                                 <StatCard
                                     label={t("largestEssentialCategory")}
                                     value={animatedMoney(topEssentialCategory?.value ?? 0)}
+                                    amount={topEssentialCategory?.value ?? 0}
                                     secondary={
                                         topEssentialCategory ? categoryLabel(topEssentialCategory.name) : undefined
                                     }

@@ -1,11 +1,13 @@
 import { twMerge } from "lib/tw";
 
+import { ApproxAmount } from "./approx-amount";
 import { Hint } from "./hint";
 
 export const StatCard = ({
     label,
     value,
     secondary,
+    amount,
     action,
     hint,
     tone,
@@ -14,6 +16,7 @@ export const StatCard = ({
     label: string;
     value: React.ReactNode;
     secondary?: React.ReactNode;
+    amount?: number;
     action?: React.ReactNode;
     hint?: string;
     tone?: "accent" | "signal";
@@ -32,13 +35,18 @@ export const StatCard = ({
             <p
                 className={twMerge(
                     "figure figure-light text-figure min-w-0 truncate",
-                    tone === "accent" && "text-accent glow-text",
+                    tone === "accent" && "text-accent",
                     tone === "signal" && "text-signal",
                 )}
             >
                 {value}
             </p>
-            {secondary && <div className="text-ink-faint font-mono text-2xs tabular-nums">{secondary}</div>}
+            {(secondary || amount !== undefined) && (
+                <div className="text-ink-faint flex flex-col gap-0.5 font-mono text-2xs tabular-nums">
+                    {amount !== undefined && <ApproxAmount value={amount} />}
+                    {secondary && <div>{secondary}</div>}
+                </div>
+            )}
         </div>
     );
 };

@@ -26,6 +26,7 @@ const buttonVariants = cva(
                 "icon-sm": "size-8 rounded-lg",
             },
         },
+        compoundVariants: [{ variant: "link", class: "h-auto rounded-none px-0" }],
         defaultVariants: {
             variant: "default",
             size: "default",

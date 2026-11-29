@@ -8,6 +8,7 @@ import { toMonthKey } from "lib/statistics";
 import { twMerge } from "lib/tw";
 import { formatCurrency, formatSignedCurrency } from "lib/utils";
 import { AnimatedMoney } from "./animated-number";
+import { ApproxAmount } from "./approx-amount";
 import { ChangeNextMonthIncome } from "./dialogs/change-next-month";
 import { Hint } from "components/hint";
 
@@ -126,13 +127,16 @@ export const NextMonthBreakdown = ({
                     ))}
                 <div className="border-rule flex items-baseline justify-between gap-4 border-b py-3">
                     <dt className="label text-ink">{t("free")}</dt>
-                    <dd className={twMerge("figure text-figure", overspent && "text-signal")}>
-                        <AnimatedMoney
-                            value={free}
-                            symbol={symbol}
-                            format={formatSignedCurrency}
-                            symbolClassName="text-ink-faint"
-                        />
+                    <dd className="flex flex-col items-end gap-0.5">
+                        <span className={twMerge("figure text-figure", overspent && "text-signal")}>
+                            <AnimatedMoney
+                                value={free}
+                                symbol={symbol}
+                                format={formatSignedCurrency}
+                                symbolClassName="text-ink-faint"
+                            />
+                        </span>
+                        <ApproxAmount value={free} />
                     </dd>
                 </div>
             </dl>
@@ -150,12 +154,14 @@ export const NextMonthBreakdown = ({
                         <p className="figure mt-1 text-lg">
                             {formatCurrency(perDay)} <span className="text-ink-faint">{symbol}</span>
                         </p>
+                        <ApproxAmount value={perDay} />
                     </div>
                     <div className="border-rule border-l pl-3">
                         <p className="label">{t("perWeek")}</p>
                         <p className="figure mt-1 text-lg">
                             {formatCurrency(perDay * 7)} <span className="text-ink-faint">{symbol}</span>
                         </p>
+                        <ApproxAmount value={perDay * 7} />
                     </div>
                 </div>
             )}
