@@ -1,13 +1,66 @@
 import type { PetEquipped, PetMood, PetSpecies } from "types/pet";
 import assets from "./pet-assets.json";
 
-type WornRender = { src: string; slot: string };
+type WornRender = { src: string; slot: string; face: number[]; mask?: number[]; sides?: (number | null)[] };
 const wardrobe: Record<PetSpecies, Record<string, WornRender>> = assets.wardrobe;
 const chin: Record<PetSpecies, number> = { bulldog: 124.7, monkey: 119.1, sphynx: 110.3 };
+const expressionSpan: Record<PetSpecies, [number, number]> = {
+    bulldog: [69, 131],
+    monkey: [68, 132],
+    sphynx: [70, 130],
+};
+const expressionBase: Record<PetSpecies, string> = {
+    bulldog: "L134 107Q128 121 100 123Q73 121 66 107Z",
+    monkey: "L133 103Q125 117 100 118Q75 117 67 103Z",
+    sphynx: "L134 97Q123 111 100 111Q77 111 66 97Z",
+};
+const expressionBaseByMood: Partial<Record<`${PetSpecies}-${PetMood}`, string>> = {
+    "monkey-sleepy": "L133 101Q124 111 100 112Q76 111 67 101Z",
+};
+const lensHoles: Record<PetSpecies, Record<string, number[][]>> = {
+    bulldog: {
+        round: [
+            [79, 86, 9.2, 9.2],
+            [117.5, 86, 8, 8],
+        ],
+        monocle: [
+            [79.5, 85, 12.5, 11],
+            [117.5, 86, 8, 8],
+        ],
+    },
+    monkey: {
+        round: [
+            [79.5, 86.5, 12, 12],
+            [119, 86, 12, 12],
+        ],
+        monocle: [
+            [80, 85.5, 15, 13.5],
+            [117.8, 86, 12, 12],
+        ],
+    },
+    sphynx: {
+        round: [
+            [81, 87, 10.6, 10.6],
+            [114.7, 87, 10.6, 10.6],
+        ],
+        monocle: [
+            [80, 85.5, 15, 12.5],
+            [115.5, 86.5, 11.3, 11.3],
+        ],
+    },
+};
+const mouthBase: Record<PetSpecies, string> = {
+    bulldog: "L121 106Q114 119 100 119Q86 119 79 106Z",
+    monkey: "L121 106Q114 117 100 117Q86 117 79 106Z",
+    sphynx: "L117 101Q110 109 100 109Q90 109 83 101Z",
+};
+const mouthBaseByMood: Partial<Record<`${PetSpecies}-${PetMood}`, string>> = {
+    "monkey-sleepy": "L121 104Q113 112 100 112Q87 112 79 104Z",
+};
 const expressionNose: Record<PetSpecies, Record<PetMood, [number, number]>> = {
-    bulldog: { calm: [110, 84], happy: [102, 84], sad: [110, 84], sleepy: [102, 84] },
-    monkey: { calm: [114, 90], happy: [97, 90], sad: [114, 80], sleepy: [100, 88] },
-    sphynx: { calm: [117, 88], happy: [102, 88], sad: [117, 84], sleepy: [102, 84] },
+    bulldog: { calm: [110, 84], happy: [101.4, 83.6], sad: [110, 85.5], sleepy: [101.4, 85.2] },
+    monkey: { calm: [114, 90], happy: [97.4, 90], sad: [113.8, 83.2], sleepy: [98.3, 88] },
+    sphynx: { calm: [117, 88], happy: [101.6, 88.2], sad: [117, 83.2], sleepy: [102.2, 84.4] },
 };
 
 export function WardrobeCharacter({
@@ -29,6 +82,8 @@ export function WardrobeCharacter({
     if (!upper) return null;
     const seam = chin[species] - 1;
     const [noseX, noseY] = expressionNose[species][mood];
+    const [faceScale, faceX, faceY] = upper.face;
+    const faceSize = 172 * faceScale;
     const sprite = (render: WornRender, mask?: string, item?: string | null) => (
         <image href={render.src} width="200" height="200" mask={mask ? `url(#${mask})` : undefined} data-worn={item} />
     );
@@ -91,7 +146,10 @@ export function WardrobeCharacter({
                 <>
                     <defs>
                         <filter id={`${maskId}-expression-feather`}>
-                            <feGaussianBlur stdDeviation="1.4" />
+                            <feGaussianBlur stdDeviation="1.1" />
+                        </filter>
+                        <filter id={`${maskId}-expression-edge`}>
+                            <feGaussianBlur stdDeviation="0.7" />
                         </filter>
                         <mask
                             id={`${maskId}-expression`}
@@ -101,35 +159,31 @@ export function WardrobeCharacter({
                             width="200"
                             height="200"
                         >
-                            {eyes && ["round", "monocle"].includes(equipped.eyes ?? "") && (
-                                <g fill="white">
-                                    <ellipse
-                                        cx="80"
-                                        cy={species === "sphynx" ? 88 : 86}
-                                        rx={equipped.eyes === "monocle" ? 15 : 10.5}
-                                        ry={equipped.eyes === "monocle" ? 12 : 10.5}
-                                    />
-                                    <ellipse cx={species === "sphynx" ? 114 : 118} cy="85.5" rx="10.5" ry="10.5" />
+                            {eyes && lensHoles[species][equipped.eyes ?? ""] && (
+                                <g fill="white" filter={`url(#${maskId}-expression-edge)`}>
+                                    {lensHoles[species][equipped.eyes ?? ""].map(([cx, cy, rx, ry]) => (
+                                        <ellipse key={cx} cx={cx} cy={cy} rx={rx} ry={ry} />
+                                    ))}
                                 </g>
                             )}
                             {eyes ? (
-                                <ellipse
-                                    cx="100"
-                                    cy={species === "sphynx" ? 101 : 105}
-                                    rx={species === "sphynx" ? 14 : 20}
-                                    ry={species === "sphynx" ? 7 : 13}
+                                <path
+                                    d={outline(
+                                        [80, 120],
+                                        eyes.mask ?? [],
+                                        mouthBaseByMood[`${species}-${mood}`] ?? mouthBase[species],
+                                    )}
                                     fill="white"
-                                    filter={`url(#${maskId}-expression-feather)`}
+                                    filter={`url(#${maskId}-expression-edge)`}
                                 />
                             ) : (
                                 <path
-                                    d={
-                                        species === "bulldog"
-                                            ? "M69 84Q100 77 131 83L134 107Q128 121 100 123Q73 121 66 107Z"
-                                            : species === "monkey"
-                                              ? "M68 82Q100 76 132 82L133 103Q125 117 100 118Q75 117 67 103Z"
-                                              : "M70 82Q100 78 130 82L131 98Q122 111 100 111Q77 110 69 98Z"
-                                    }
+                                    d={outline(
+                                        expressionSpan[species],
+                                        upper.mask ?? [],
+                                        expressionBaseByMood[`${species}-${mood}`] ?? expressionBase[species],
+                                        upper.sides,
+                                    )}
                                     fill="white"
                                     filter={`url(#${maskId}-expression-feather)`}
                                 />
@@ -138,10 +192,10 @@ export function WardrobeCharacter({
                     </defs>
                     <image
                         href={assets.characters[species][mood]}
-                        x={100 - noseX * 0.86}
-                        y={96.67 - noseY * 0.86}
-                        width="172"
-                        height="172"
+                        x={100 + faceX - noseX * 0.86 * faceScale}
+                        y={96.67 + faceY - noseY * 0.86 * faceScale}
+                        width={faceSize}
+                        height={faceSize}
                         mask={`url(#${maskId}-expression)`}
                         data-expression={mood}
                     />
@@ -149,6 +203,13 @@ export function WardrobeCharacter({
             )}
         </g>
     );
+}
+
+function outline([left, right]: [number, number], tops: number[], base: string, sides?: (number | null)[]) {
+    const edge = tops.map((y, index) => `${left + ((right - left) * index) / (tops.length - 1)} ${y}`).join("L");
+    const rightSide = sides?.[1] == null ? "" : `L${right + 4} ${sides[1]}`;
+    const leftSide = sides?.[0] == null ? "" : `L${left - 4} ${sides[0]}`;
+    return `M${edge}${rightSide}${base.replace(/Z$/, `${leftSide}Z`)}`;
 }
 
 export function hasWardrobe(species: PetSpecies, equipped: Partial<PetEquipped>) {
