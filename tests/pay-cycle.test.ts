@@ -194,7 +194,7 @@ test("the plan line lands on zero at payday and the pace line shows when money r
     assert.equal(result.lowest?.date.format("YYYY-MM-DD"), "2026-11-29");
 });
 
-test("all cards budget everything, a selected card only its own money, incomes, bills and spending", () => {
+test("all cards budget everything, a selected card only its own money, the incomes set on it and the bills they cover", () => {
     const cards = [
         { id: "mine", balance: 20000 },
         { id: "hers", balance: 5000, personal: true },
@@ -227,7 +227,8 @@ test("all cards budget everything, a selected card only its own money, incomes, 
     assert.equal(all.available, 23000);
     assert.equal(all.expected, -8000);
     assert.equal(all.spentInCycle, 1000);
-    assert.equal(myCard.available, 19500);
+    assert.equal(myCard.available, 20000);
+    assert.equal(myCard.expected, -8000);
     assert.equal(myCard.spentInCycle, 300);
     assert.equal(herCard.cycle.end.format("YYYY-MM-DD"), "2026-12-01");
     assert.equal(herCard.available, 3500);

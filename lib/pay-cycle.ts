@@ -171,10 +171,9 @@ export const scopeBudget = (
 
     const mainCard = cards[0]?.id ?? "";
     const onCard = (cardId?: string) => (cardId || mainCard) === scope;
-    const scopedIncomes = incomes.filter((income) => onCard(income.cardId));
-    const incomeCard = new Map(incomes.map((income) => [income.id, income.cardId]));
-    const billInScope = (bill: CycleBill) =>
-        bill.fundedBy && incomeCard.has(bill.fundedBy) ? onCard(incomeCard.get(bill.fundedBy)) : scope === mainCard;
+    const scopedIncomes = incomes.filter((income) => income.cardId === scope);
+    const scopedIds = new Set(scopedIncomes.map((income) => income.id));
+    const billInScope = (bill: CycleBill) => Boolean(bill.fundedBy && scopedIds.has(bill.fundedBy));
     const pick = (items: CycleBill[]) => items.filter(billInScope);
 
     return {

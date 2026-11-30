@@ -1606,7 +1606,7 @@
         "afterNote": "That is if you spend nothing more before payday. Every spend, from your own card or a credit card, lowers this amount. With typical spending ({pace} a day) about {left} will be left.",
         "hintAfter": "What you can spend until payday, plus the salary itself, minus the whole credit card debt. This is what you start the next cycle with.",
         "cardTitle": "This month · {card}",
-        "cardNote": "Only this card: its money and credit limit, the incomes that land on it, the payments those incomes cover and its spending. Payments without a source belong to the main card.",
+        "cardNote": "Only this card: its own money and credit limit, incomes set to land on it and the payments those incomes cover. Incomes without a card and payments without a source count only under all cards.",
         "creditTag": "credit",
         "withCredit": "with limit {amount}",
         "expected": "Expected {amount} by {date}, not counted until received"
