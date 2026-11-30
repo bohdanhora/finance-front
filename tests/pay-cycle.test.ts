@@ -71,13 +71,14 @@ test("without a recurring income the cycle falls back to the calendar month", ()
     assert.equal(cycle.daysLeft, 13);
 });
 
-test("a salary due today is not counted until it is marked received, the smaller one before the next payday is", () => {
+test("only money on the cards is safe to spend, incomes wait until they are marked received", () => {
     const today = new Date(2026, 10, 30);
     const incomes = [mine(), hers(true)];
     const result = safeToSpend({ scope: shared({ cards: [{ id: "a", balance: 2000 }], incomes }), today });
 
     assert.equal(incomingInCycle(incomes, payCycleOf(incomes, today), today), 1000);
-    assert.equal(result.available, 3000);
+    assert.equal(result.available, 2000);
+    assert.equal(result.expected, 31000);
     assert.equal(result.lateTotal, 30000);
     assert.deepEqual(
         result.late.map((item) => item.id),
@@ -223,9 +224,10 @@ test("all cards budget everything, a selected card only its own money, incomes, 
     const herCard = safeToSpend({ scope: shared(parts, "hers"), today });
 
     assert.equal(all.own, 25000);
-    assert.equal(all.available, 15000);
+    assert.equal(all.available, 23000);
+    assert.equal(all.expected, -8000);
     assert.equal(all.spentInCycle, 1000);
-    assert.equal(myCard.available, 11500);
+    assert.equal(myCard.available, 19500);
     assert.equal(myCard.spentInCycle, 300);
     assert.equal(herCard.cycle.end.format("YYYY-MM-DD"), "2026-12-01");
     assert.equal(herCard.available, 3500);

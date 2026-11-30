@@ -181,7 +181,8 @@ const payCycleBlock = (input: AssistantContextInput, result: SafeToSpend | null)
             cycle.anchored
                 ? `Cycle: ${cycle.start.format("YYYY-MM-DD")} to the next payday ${cycle.end.format("YYYY-MM-DD")}, ${cycle.daysLeft} days left`
                 : `No recurring salary, so the cycle is the calendar month, ${cycle.daysLeft} days left`,
-            `Own money ${money(result.own)} + income still due before payday ${money(result.incoming)} - unpaid bills due before payday ${money(result.bills)} = safe to spend ${money(result.available)}`,
+            `Safe to spend counts only money already on the cards: own money ${money(result.own)} - unpaid bills due before payday that are not waiting for an income ${money(result.bills)} = safe to spend ${money(result.available)}`,
+            `Not counted until marked received: expected before payday ${money(result.expected)} (incomes still due or late, minus the bills those incomes pay)`,
             result.lateTotal > 0
                 ? `Income that was due by today but is not marked received yet (${money(result.lateTotal)}) is not counted until it arrives.`
                 : "",

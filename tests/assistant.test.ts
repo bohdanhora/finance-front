@@ -81,7 +81,7 @@ test("counts the bills that are still due into the pay cycle budget", () => {
     assert.match(snapshot, /still to pay: 12000\.00/);
     assert.match(snapshot, /still on the way 30000\.00/);
     assert.match(snapshot, /Cycle: 2026-08-20 to the next payday 2026-09-20/);
-    assert.match(snapshot, /unpaid bills due before payday 12000\.00 = safe to spend 6000\.00/);
+    assert.match(snapshot, /not waiting for an income 12000\.00 = safe to spend 6000\.00/);
     assert.match(snapshot, /salary 30000\.00 - paying off all credit cards 0\.00 = 36000\.00/);
 });
 

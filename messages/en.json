@@ -1595,7 +1595,7 @@
         "spentToday": "Spent today {amount}",
         "short": "Not enough until payday",
         "hintUntilPayday": "Counted to the biggest recurring expected income. Without one, to the end of the month.",
-        "hintAvailable": "Own money on the cards plus income still due before payday, minus payments due before it. Income is counted only once it is marked received if its day has already come. Credit card debt is not subtracted, and the unused credit limit is shown separately as borrowed money.",
+        "hintAvailable": "Only money already on the cards, minus payments due before payday. Income is not counted until you mark it received, and payments covered by that income wait for it too. Credit card debt is not subtracted, and the unused credit limit is shown separately as borrowed money.",
         "hintPerDay": "\"Safe to spend\" divided by the days until payday. The credit line shows the ceiling if you also spend the credit limit.",
         "hintLeftToday": "Today's share minus what you already spent today from any card. Whatever you do not spend moves to the next days.",
         "debtNoteNoPayday": "Credit card debt of {amount} is not taken out here: it gets repaid from the next income.",
@@ -1609,8 +1609,7 @@
         "cardNote": "Only this card: its money and credit limit, the incomes that land on it, the payments those incomes cover and its spending. Payments without a source belong to the main card.",
         "creditTag": "credit",
         "withCredit": "with limit {amount}",
-        "late": "{title} {amount} not received yet, not counted",
-        "lateIncome": "Income"
+        "expected": "Expected {amount} by {date}, not counted until received"
     },
     "health": {
         "title": "Financial health",

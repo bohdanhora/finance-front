@@ -124,6 +124,22 @@ export const billEvents = (bills: CycleBills, end: Dayjs, today: Date = new Date
 export const billsInCycle = (bills: CycleBills, cycle: PayCycle, today: Date = new Date()) =>
     roundMoney(billEvents(bills, cycle.end, today).reduce((total, event) => total + event.item.amount, 0));
 
+export const waitingBills = (bills: CycleBills, incomes: CycleIncome[], cycle: PayCycle, today: Date = new Date()) => {
+    const nextMonth = dayjs(today).startOf("month").add(1, "month");
+    const byId = new Map(incomes.map((income) => [income.id, income]));
+    const waits = (bill: CycleBill, date: Dayjs) => {
+        const source = bill.fundedBy ? byId.get(bill.fundedBy) : undefined;
+        if (!source) return false;
+        return date.isBefore(nextMonth) ? !source.received : source.recurring;
+    };
+
+    return roundMoney(
+        billEvents(bills, cycle.end, today)
+            .filter((event) => waits(event.item, event.date))
+            .reduce((total, event) => total + event.item.amount, 0),
+    );
+};
+
 const isFlexibleSpend = (tx: CycleTransaction) =>
     tx.transactionType === TransactionEnum.EXPENSE && tx.categorie !== SAVINGS_CATEGORY && !isEssentialTransaction(tx);
 
@@ -234,6 +250,7 @@ export type SafeToSpend = {
     incoming: number;
     late: CycleIncome[];
     lateTotal: number;
+    expected: number;
     bills: number;
     creditLeft: number;
     withCredit: number;
@@ -313,7 +330,11 @@ export const safeToSpend = ({ scope, today = new Date() }: { scope: BudgetScope;
     const own = ownMoney(cards);
     const incoming = incomingInCycle(incomes, cycle, today);
     const billsLeft = billsInCycle(bills, cycle, today);
-    const available = roundMoney(own + incoming - billsLeft);
+    const late = lateIncomes(incomes, today);
+    const lateTotal = roundMoney(late.reduce((total, item) => total + item.amount, 0));
+    const waitingFor = waitingBills(bills, scope.cycleIncomes ?? incomes, cycle, today);
+    const available = roundMoney(own - (billsLeft - waitingFor));
+    const expected = roundMoney(incoming + lateTotal - waitingFor);
 
     const dayStart = dayjs(today).startOf("day");
     const creditIds = new Set(
@@ -335,13 +356,12 @@ export const safeToSpend = ({ scope, today = new Date() }: { scope: BudgetScope;
 
     const creditLeft = creditLeftOn(cards);
     const withCredit = roundMoney(Math.max(0, available + creditLeft));
-    const late = lateIncomes(incomes, today);
 
     const main = cycle.anchored ? incomes.find((income) => income.id === cycle.mainIncomeId) : undefined;
     const debt = creditDebt(cards);
     const afterPayday = main
         ? (() => {
-              const left = roundMoney(available + main.amount - debt);
+              const left = roundMoney(available + expected + main.amount - debt);
               const stillToSpend = Math.max(0, dailyPace - spentToday) + dailyPace * (cycle.daysLeft - 1);
               return { salary: main.amount, debt, left, atPace: roundMoney(left - stillToSpend) };
           })()
@@ -368,8 +388,9 @@ export const safeToSpend = ({ scope, today = new Date() }: { scope: BudgetScope;
         debt,
         incoming,
         late,
-        lateTotal: roundMoney(late.reduce((total, item) => total + item.amount, 0)),
-        bills: billsLeft,
+        lateTotal,
+        expected,
+        bills: roundMoney(billsLeft - waitingFor),
         creditLeft,
         withCredit,
         perDayWithCredit: roundMoney(withCredit / cycle.daysLeft),

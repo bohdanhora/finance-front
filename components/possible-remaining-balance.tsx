@@ -82,16 +82,12 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                 <span className="min-w-0 truncate">{tCycle("withCredit", { amount: plain(amount) })}</span>
             </span>
         ) : null;
-    const lateLine =
-        result.lateTotal > 0 ? (
+    const expectedLine =
+        result.expected > 0 || result.lateTotal > 0 ? (
             <span className="block">
-                {tCycle("late", {
-                    title:
-                        result.late
-                            .map((item) => item.title)
-                            .filter(Boolean)
-                            .join(", ") || tCycle("lateIncome"),
-                    amount: plain(result.lateTotal),
+                {tCycle("expected", {
+                    amount: `${result.expected > 0 ? "+" : ""}${formatSignedCurrency(result.expected)} ${userSymbol}`,
+                    date: cycle.end.format("DD.MM"),
                 })}
             </span>
         ) : null;
@@ -129,11 +125,11 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                     value={money(result.available)}
                     amount={result.available}
                     secondary={
-                        result.short || result.creditLeft > 0 || lateLine ? (
+                        result.short || result.creditLeft > 0 || expectedLine ? (
                             <>
                                 {result.short && <span className="text-signal block">{tCycle("short")}</span>}
                                 {creditLine(result.withCredit)}
-                                {lateLine}
+                                {expectedLine}
                             </>
                         ) : undefined
                     }
