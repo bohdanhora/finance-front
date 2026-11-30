@@ -4,7 +4,7 @@ import { CURRENCY, TransactionEnum } from "../../constants/index";
 import { byCategory, filterByMonth, listMonths, monthTotals, toMonthKey } from "../statistics";
 import { getSavingsBalance, getSavingsNativeBalance } from "../savings";
 import { summarizeEssentials, summarizeExpectedIncomes } from "../month-plan";
-import { payCycleOf, SafeToSpend, safeToSpend, scopeBudget, SHARED_SCOPE } from "../pay-cycle";
+import { ALL_SCOPE, payCycleOf, SafeToSpend, safeToSpend, scopeBudget } from "../pay-cycle";
 import { cushionOf, limitsInCycle, subscriptionsOf } from "../health";
 import { roundMoney } from "../money";
 import {
@@ -143,7 +143,7 @@ const cardsBlock = (input: AssistantContextInput) => {
                 limit > 0
                     ? `credit card, limit ${money(limit)}, ${card.balance < 0 ? `debt ${money(-card.balance)}, credit left ${money(limit + card.balance)}` : `own money ${money(card.balance)}, no debt`}`
                     : `balance ${money(card.balance)}`,
-                card.personal ? "personal (left out of the shared budget)" : "",
+                card.personal ? "personal" : "",
             ].filter(Boolean);
             return `- ${cardLabel(cards, card.id)}: ${parts.join(", ")}`;
         }),
@@ -165,36 +165,42 @@ const budgetOf = (input: AssistantContextInput, today: Date) => {
             },
             transactions: input.transactions,
         },
-        SHARED_SCOPE,
+        ALL_SCOPE,
     );
     return safeToSpend({ scope, today });
 };
 
 const payCycleBlock = (input: AssistantContextInput, result: SafeToSpend | null) => {
     if (!result) return "";
-    const cards = input.cards ?? [];
     const { cycle } = result;
     const after = result.afterPayday;
-    const personal = cards.filter((card) => card.personal);
 
-    return block("Pay cycle budget (the Overview page shows these exact figures)", [
-        cycle.anchored
-            ? `Cycle: ${cycle.start.format("YYYY-MM-DD")} to the next payday ${cycle.end.format("YYYY-MM-DD")}, ${cycle.daysLeft} days left`
-            : `No recurring salary, so the cycle is the calendar month, ${cycle.daysLeft} days left`,
-        personal.length
-            ? `Scope: shared money, without personal cards ${personal.map((card) => cardLabel(cards, card.id)).join(", ")} and incomes routed to them`
-            : "",
-        `Own money ${money(result.own)} + income still due before payday ${money(result.incoming)} - unpaid bills due before payday ${money(result.bills)} = safe to spend ${money(result.available)}`,
-        `Per day until payday: ${money(result.perDay)}. Spent today on flexible purchases: ${money(result.spentToday)}, left for today: ${money(result.leftToday)}`,
-        `Flexible spending this cycle: ${money(result.spentInCycle)}. Typical pace: ${money(result.typical.perDay)} per day over the last ${result.typical.days} days${result.typical.bigCount ? `, not counting ${result.typical.bigCount} big one-off purchases worth ${money(result.typical.bigTotal)}` : ""}`,
-        result.debt > 0
-            ? `Credit card debt ${money(result.debt)} is a note here, it is not subtracted from safe to spend.`
-            : "",
-        after
-            ? `After payday: safe to spend ${money(result.available)} + salary ${money(after.salary)} - paying off all credit cards ${money(after.debt)} = ${money(after.left)}. At the typical pace that becomes ${money(after.atPace)} by payday.`
-            : "",
-        result.runsOutOn ? `At the typical pace the money runs out on ${result.runsOutOn.format("YYYY-MM-DD")}.` : "",
-    ]);
+    return block(
+        "Pay cycle budget across all cards (the Overview page shows these figures when all cards are selected)",
+        [
+            cycle.anchored
+                ? `Cycle: ${cycle.start.format("YYYY-MM-DD")} to the next payday ${cycle.end.format("YYYY-MM-DD")}, ${cycle.daysLeft} days left`
+                : `No recurring salary, so the cycle is the calendar month, ${cycle.daysLeft} days left`,
+            `Own money ${money(result.own)} + income still due before payday ${money(result.incoming)} - unpaid bills due before payday ${money(result.bills)} = safe to spend ${money(result.available)}`,
+            result.lateTotal > 0
+                ? `Income that was due by today but is not marked received yet (${money(result.lateTotal)}) is not counted until it arrives.`
+                : "",
+            result.creditLeft > 0
+                ? `Unused credit limit ${money(result.creditLeft)} is not part of safe to spend; with it the ceiling is ${money(result.withCredit)} (${money(result.perDayWithCredit)} per day), but that is borrowed money.`
+                : "",
+            `Per day until payday: ${money(result.perDay)}. Spent today on flexible purchases: ${money(result.spentToday)}, left for today: ${money(result.leftToday)}`,
+            `Flexible spending this cycle: ${money(result.spentInCycle)}. Typical pace: ${money(result.typical.perDay)} per day over the last ${result.typical.days} days${result.typical.bigCount ? `, not counting ${result.typical.bigCount} big one-off purchases worth ${money(result.typical.bigTotal)}` : ""}`,
+            result.debt > 0
+                ? `Credit card debt ${money(result.debt)} is a note here, it is not subtracted from safe to spend.`
+                : "",
+            after
+                ? `After payday: safe to spend ${money(result.available)} + salary ${money(after.salary)} - paying off all credit cards ${money(after.debt)} = ${money(after.left)}. At the typical pace that becomes ${money(after.atPace)} by payday.`
+                : "",
+            result.runsOutOn
+                ? `At the typical pace the money runs out on ${result.runsOutOn.format("YYYY-MM-DD")}.`
+                : "",
+        ],
+    );
 };
 
 const incomesBlock = (input: AssistantContextInput) => {

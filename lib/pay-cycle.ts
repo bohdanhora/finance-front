@@ -31,7 +31,7 @@ export type PayCycle = {
     mainIncomeId: string | null;
 };
 
-export const SHARED_SCOPE = "shared";
+export const ALL_SCOPE = "all";
 
 const dayInMonth = (month: Dayjs, day: number) => month.date(Math.min(day, month.daysInMonth()));
 
@@ -72,17 +72,17 @@ export const payCycleOf = (incomes: CycleIncome[], today: Date = new Date()): Pa
 
 type Dated<T> = { item: T; date: Dayjs };
 
+const isLate = (item: CycleIncome, today: Date) =>
+    !item.received && !dayInMonth(dayjs(today).startOf("month"), item.day).isAfter(dayjs(today).startOf("day"));
+
 export const incomingEvents = <T extends CycleIncome>(incomes: T[], end: Dayjs, today: Date = new Date()) => {
     const day = dayjs(today).startOf("day");
     const month = day.startOf("month");
     const nextMonth = month.add(1, "month");
 
     const thisMonth = incomes
-        .filter((item) => !item.received && dayInMonth(month, item.day).isBefore(end))
-        .map((item) => {
-            const date = dayInMonth(month, item.day);
-            return { item, date: date.isBefore(day) ? day : date };
-        });
+        .filter((item) => !item.received && !isLate(item, today) && dayInMonth(month, item.day).isBefore(end))
+        .map((item) => ({ item, date: dayInMonth(month, item.day) }));
 
     const following = end.isAfter(nextMonth)
         ? incomes
@@ -92,6 +92,9 @@ export const incomingEvents = <T extends CycleIncome>(incomes: T[], end: Dayjs, 
 
     return [...thisMonth, ...following] as Dated<T>[];
 };
+
+export const lateIncomes = <T extends CycleIncome>(incomes: T[], today: Date = new Date()) =>
+    incomes.filter((item) => isLate(item, today));
 
 export const incomingInCycle = (incomes: CycleIncome[], cycle: PayCycle, today: Date = new Date()) =>
     roundMoney(incomingEvents(incomes, cycle.end, today).reduce((total, event) => total + event.item.amount, 0));
@@ -139,43 +142,31 @@ export type BudgetScope = {
     incomes: CycleIncome[];
     bills: CycleBills;
     transactions: CycleTransaction[];
+    cycleIncomes?: CycleIncome[];
 };
 
 export const scopeBudget = (
-    {
-        cards,
-        incomes,
-        bills,
-        transactions,
-    }: {
-        cards: CycleCard[];
-        incomes: CycleIncome[];
-        bills: CycleBills;
-        transactions: CycleTransaction[];
-    },
-    scope: string = SHARED_SCOPE,
+    { cards, incomes, bills, transactions }: Omit<BudgetScope, "cycleIncomes">,
+    scope: string = ALL_SCOPE,
 ): BudgetScope => {
-    const personal = new Set(cards.filter((card) => card.personal).map((card) => card.id));
-    const fallbackCard = cards[0]?.id;
-    const inScope =
-        scope === SHARED_SCOPE
-            ? (cardId?: string) => !personal.has(cardId ?? fallbackCard ?? "")
-            : (cardId?: string) => (cardId ?? fallbackCard) === scope;
-    const incomeInScope = (income: CycleIncome) =>
-        scope === SHARED_SCOPE ? !income.cardId || !personal.has(income.cardId) : income.cardId === scope;
+    if (scope === ALL_SCOPE || !cards.some((card) => card.id === scope)) {
+        return { cards, incomes, bills, transactions, cycleIncomes: incomes };
+    }
 
-    const scopedIncomes = incomes.filter(incomeInScope);
-    const allIds = new Set(incomes.map((income) => income.id));
-    const scopedIds = new Set(scopedIncomes.map((income) => income.id));
+    const mainCard = cards[0]?.id ?? "";
+    const onCard = (cardId?: string) => (cardId || mainCard) === scope;
+    const scopedIncomes = incomes.filter((income) => onCard(income.cardId));
+    const incomeCard = new Map(incomes.map((income) => [income.id, income.cardId]));
     const billInScope = (bill: CycleBill) =>
-        bill.fundedBy && allIds.has(bill.fundedBy) ? scopedIds.has(bill.fundedBy) : scope === SHARED_SCOPE;
+        bill.fundedBy && incomeCard.has(bill.fundedBy) ? onCard(incomeCard.get(bill.fundedBy)) : scope === mainCard;
     const pick = (items: CycleBill[]) => items.filter(billInScope);
 
     return {
-        cards: cards.filter((card) => (scope === SHARED_SCOPE ? !card.personal : card.id === scope)),
+        cards: cards.filter((card) => card.id === scope),
         incomes: scopedIncomes,
         bills: { current: pick(bills.current), next: pick(bills.next), template: pick(bills.template) },
-        transactions: transactions.filter((tx) => inScope(tx.cardId)),
+        transactions: transactions.filter((tx) => onCard(tx.cardId)),
+        cycleIncomes: incomes,
     };
 };
 
@@ -241,7 +232,12 @@ export type SafeToSpend = {
     own: number;
     debt: number;
     incoming: number;
+    late: CycleIncome[];
+    lateTotal: number;
     bills: number;
+    creditLeft: number;
+    withCredit: number;
+    perDayWithCredit: number;
     available: number;
     perDay: number;
     spentToday: number;
@@ -262,6 +258,13 @@ const ownMoney = (cards: CycleCard[]) =>
     roundMoney(cards.reduce((total, card) => total + Math.max(0, card.balance), 0));
 const creditDebt = (cards: CycleCard[]) =>
     roundMoney(cards.reduce((total, card) => total + Math.max(0, -card.balance), 0));
+const creditLeftOn = (cards: CycleCard[]) =>
+    roundMoney(
+        cards.reduce(
+            (total, card) => total + Math.max(0, Math.max(0, card.creditLimit ?? 0) - Math.max(0, -card.balance)),
+            0,
+        ),
+    );
 
 export const projectCycle = ({
     start,
@@ -306,7 +309,7 @@ export const projectCycle = ({
 
 export const safeToSpend = ({ scope, today = new Date() }: { scope: BudgetScope; today?: Date }): SafeToSpend => {
     const { cards, incomes, bills, transactions } = scope;
-    const cycle = payCycleOf(incomes, today);
+    const cycle = payCycleOf(findMainIncome(incomes) ? incomes : (scope.cycleIncomes ?? incomes), today);
     const own = ownMoney(cards);
     const incoming = incomingInCycle(incomes, cycle, today);
     const billsLeft = billsInCycle(bills, cycle, today);
@@ -329,6 +332,10 @@ export const safeToSpend = ({ scope, today = new Date() }: { scope: BudgetScope;
     const perDay = roundMoney(Math.max(0, available) / cycle.daysLeft);
     const typical = typicalPace(transactions, today);
     const dailyPace = typical.perDay;
+
+    const creditLeft = creditLeftOn(cards);
+    const withCredit = roundMoney(Math.max(0, available + creditLeft));
+    const late = lateIncomes(incomes, today);
 
     const main = cycle.anchored ? incomes.find((income) => income.id === cycle.mainIncomeId) : undefined;
     const debt = creditDebt(cards);
@@ -360,7 +367,12 @@ export const safeToSpend = ({ scope, today = new Date() }: { scope: BudgetScope;
         own,
         debt,
         incoming,
+        late,
+        lateTotal: roundMoney(late.reduce((total, item) => total + item.amount, 0)),
         bills: billsLeft,
+        creditLeft,
+        withCredit,
+        perDayWithCredit: roundMoney(withCredit / cycle.daysLeft),
         available,
         perDay,
         spentToday,

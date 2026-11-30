@@ -3,13 +3,13 @@ import test from "node:test";
 
 import { TransactionEnum } from "../constants/index";
 import {
+    ALL_SCOPE,
     allocationFor,
     billsInCycle,
     incomingInCycle,
     payCycleOf,
     safeToSpend,
     scopeBudget,
-    SHARED_SCOPE,
     typicalPace,
 } from "../lib/pay-cycle";
 
@@ -43,7 +43,7 @@ const noBills = { current: [], next: [], template: [] };
 const mine = (received = false) => income("mine", 30000, 30, received);
 const hers = (received = false) => income("hers", 1000, 1, received);
 
-const shared = (parts: Partial<Parameters<typeof scopeBudget>[0]>, scope = SHARED_SCOPE) =>
+const shared = (parts: Partial<Parameters<typeof scopeBudget>[0]>, scope = ALL_SCOPE) =>
     scopeBudget({ cards: [], incomes: [], bills: noBills, transactions: [], ...parts }, scope);
 
 test("the cycle runs to the biggest salary, not to the end of the month", () => {
@@ -71,11 +71,25 @@ test("without a recurring income the cycle falls back to the calendar month", ()
     assert.equal(cycle.daysLeft, 13);
 });
 
-test("a salary due today counts as money coming in, as does the smaller one before the next payday", () => {
+test("a salary due today is not counted until it is marked received, the smaller one before the next payday is", () => {
     const today = new Date(2026, 10, 30);
     const incomes = [mine(), hers(true)];
+    const result = safeToSpend({ scope: shared({ cards: [{ id: "a", balance: 2000 }], incomes }), today });
 
-    assert.equal(incomingInCycle(incomes, payCycleOf(incomes, today), today), 31000);
+    assert.equal(incomingInCycle(incomes, payCycleOf(incomes, today), today), 1000);
+    assert.equal(result.available, 3000);
+    assert.equal(result.lateTotal, 30000);
+    assert.deepEqual(
+        result.late.map((item) => item.id),
+        ["mine"],
+    );
+});
+
+test("an income whose day has passed without being received is not counted", () => {
+    const today = new Date(2026, 10, 18);
+    const incomes = [mine(), income("bonus", 5000, 10, false)];
+
+    assert.equal(incomingInCycle(incomes, payCycleOf(incomes, today), today), 0);
 });
 
 test("the next salary itself is not counted as available before it arrives", () => {
@@ -179,7 +193,7 @@ test("the plan line lands on zero at payday and the pace line shows when money r
     assert.equal(result.lowest?.date.format("YYYY-MM-DD"), "2026-11-29");
 });
 
-test("a personal card budgets only its own salary, bills and spending", () => {
+test("all cards budget everything, a selected card only its own money, incomes, bills and spending", () => {
     const cards = [
         { id: "mine", balance: 20000 },
         { id: "hers", balance: 5000, personal: true },
@@ -202,16 +216,51 @@ test("a personal card budgets only its own salary, bills and spending", () => {
         spend(300, "2026-11-10T11:00:00", { cardId: "mine" }),
     ];
     const today = new Date(2026, 10, 18);
+    const parts = { cards, incomes, bills, transactions };
 
-    const household = safeToSpend({ scope: shared({ cards, incomes, bills, transactions }), today });
-    const herBudget = safeToSpend({ scope: shared({ cards, incomes, bills, transactions }, "hers"), today });
+    const all = safeToSpend({ scope: shared(parts), today });
+    const myCard = safeToSpend({ scope: shared(parts, "mine"), today });
+    const herCard = safeToSpend({ scope: shared(parts, "hers"), today });
 
-    assert.equal(household.own, 20000);
-    assert.equal(household.available, 11500);
-    assert.equal(household.spentInCycle, 300);
-    assert.equal(herBudget.cycle.end.format("YYYY-MM-DD"), "2026-12-01");
-    assert.equal(herBudget.available, 3500);
-    assert.equal(herBudget.spentInCycle, 700);
+    assert.equal(all.own, 25000);
+    assert.equal(all.available, 15000);
+    assert.equal(all.spentInCycle, 1000);
+    assert.equal(myCard.available, 11500);
+    assert.equal(myCard.spentInCycle, 300);
+    assert.equal(herCard.cycle.end.format("YYYY-MM-DD"), "2026-12-01");
+    assert.equal(herCard.available, 3500);
+    assert.equal(herCard.spentInCycle, 700);
+});
+
+test("a credit card keeps the household payday and shows its unused limit apart from own money", () => {
+    const cards = [
+        { id: "main", balance: 10000 },
+        { id: "credit", balance: -20000, creditLimit: 50000 },
+    ];
+    const today = new Date(2026, 10, 20);
+    const parts = { cards, incomes: [mine()] };
+
+    const credit = safeToSpend({ scope: shared(parts, "credit"), today });
+    const all = safeToSpend({ scope: shared(parts), today });
+
+    assert.equal(credit.cycle.end.format("YYYY-MM-DD"), "2026-11-30");
+    assert.equal(credit.available, 0);
+    assert.equal(credit.creditLeft, 30000);
+    assert.equal(credit.withCredit, 30000);
+    assert.equal(credit.perDayWithCredit, 3000);
+    assert.equal(credit.afterPayday, null);
+    assert.equal(all.available, 10000);
+    assert.equal(all.withCredit, 40000);
+    assert.equal(
+        safeToSpend({
+            scope: shared({
+                cards: [{ id: "c", balance: -1000, creditLimit: 5000 }],
+                bills: { current: [bill(2000)], next: [], template: [] },
+            }),
+            today,
+        }).withCredit,
+        2000,
+    );
 });
 
 test("a salary shows which bills it covers until it comes again", () => {

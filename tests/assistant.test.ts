@@ -100,7 +100,8 @@ test("splits own money from credit card debt", () => {
     assert.match(snapshot, /Own money on cards: 23000\.00, credit card debt: 18200\.00/);
     assert.match(snapshot, /- Credit: credit card, limit 50000\.00, debt 18200\.00, credit left 31800\.00/);
     assert.match(snapshot, /- Hers: balance 3000\.00, personal/);
-    assert.match(snapshot, /without personal cards Hers/);
+    assert.match(snapshot, /safe to spend 23000.00/);
+    assert.match(snapshot, /Unused credit limit 31800.00 is not part of safe to spend/);
 });
 
 test("summarises every month of the history", () => {

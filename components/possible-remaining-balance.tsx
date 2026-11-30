@@ -3,7 +3,7 @@
 import useStore from "store/general";
 import { useMemo, useState } from "react";
 import { formatCurrency, formatSignedCurrency } from "lib/utils";
-import { safeToSpend, scopeBudget, SHARED_SCOPE } from "lib/pay-cycle";
+import { ALL_SCOPE, safeToSpend, scopeBudget } from "lib/pay-cycle";
 import { findCardById, resolveCardFilter } from "lib/cards";
 import { useTranslations } from "next-intl";
 import { getCurrencySymbol } from "lib/currency";
@@ -32,7 +32,6 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
     const userCurrency = store.userCurrency;
 
     const selectedCard = findCardById(store.cards, resolveCardFilter(store.selectedCardId, store.cards));
-    const personalCard = selectedCard?.personal ? selectedCard : null;
 
     const [reviewOpen, setReviewOpen] = useState(false);
     const scope = useMemo(
@@ -48,7 +47,7 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                     },
                     transactions: store.transactions,
                 },
-                personalCard?.id ?? SHARED_SCOPE,
+                selectedCard?.id ?? ALL_SCOPE,
             ),
         [
             store.cards,
@@ -57,7 +56,7 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
             store.nextMonthEssentialsArray,
             store.defaultEssentialsArray,
             store.transactions,
-            personalCard?.id,
+            selectedCard?.id,
         ],
     );
     const result = useMemo(() => safeToSpend({ scope }), [scope]);
@@ -75,11 +74,32 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
         />
     );
     const { cycle } = result;
+    const plain = (value: number) => `${formatCurrency(value)} ${userSymbol}`;
+    const creditLine = (amount: number) =>
+        result.creditLeft > 0 ? (
+            <span className="text-warn flex items-center gap-1.5">
+                <span className="bg-warn-wash rounded px-1 uppercase">{tCycle("creditTag")}</span>
+                <span className="min-w-0 truncate">{tCycle("withCredit", { amount: plain(amount) })}</span>
+            </span>
+        ) : null;
+    const lateLine =
+        result.lateTotal > 0 ? (
+            <span className="block">
+                {tCycle("late", {
+                    title:
+                        result.late
+                            .map((item) => item.title)
+                            .filter(Boolean)
+                            .join(", ") || tCycle("lateIncome"),
+                    amount: plain(result.lateTotal),
+                })}
+            </span>
+        ) : null;
 
     return (
         <Section
-            title={personalCard ? tCycle("personalTitle", { card: cardName(personalCard) }) : t("thisMonth")}
-            description={personalCard ? tCycle("personalNote") : tSections("thisMonthNote")}
+            title={selectedCard ? tCycle("cardTitle", { card: cardName(selectedCard) }) : t("thisMonth")}
+            description={selectedCard ? tCycle("cardNote") : tSections("thisMonthNote")}
             actions={
                 <Button variant="outline" size="sm" onClick={() => setReviewOpen(true)}>
                     {tHealth("review.button")}
@@ -108,13 +128,22 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                     hint={tCycle("hintAvailable")}
                     value={money(result.available)}
                     amount={result.available}
-                    secondary={result.short ? <span className="text-signal">{tCycle("short")}</span> : undefined}
+                    secondary={
+                        result.short || result.creditLeft > 0 || lateLine ? (
+                            <>
+                                {result.short && <span className="text-signal block">{tCycle("short")}</span>}
+                                {creditLine(result.withCredit)}
+                                {lateLine}
+                            </>
+                        ) : undefined
+                    }
                 />
                 <StatCard
                     label={tCycle("perDay")}
                     hint={tCycle("hintPerDay")}
                     value={money(result.perDay)}
                     amount={result.perDay}
+                    secondary={creditLine(result.perDayWithCredit) ?? undefined}
                 />
                 <StatCard
                     label={tCycle("leftToday")}
