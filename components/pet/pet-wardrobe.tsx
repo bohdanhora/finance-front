@@ -12,6 +12,7 @@ type WornRender = {
 };
 const wardrobe: Record<PetSpecies, Record<string, WornRender>> = assets.wardrobe;
 const chin: Record<PetSpecies, number> = { bulldog: 124.7, monkey: 119.1, sphynx: 110.3 };
+const tail: Partial<Record<PetSpecies, [number, number]>> = { monkey: [54, 112], sphynx: [68, 98] };
 const expressionSpan: Record<PetSpecies, [number, number]> = {
     bulldog: [69, 131],
     monkey: [68, 132],
@@ -86,7 +87,7 @@ export function WardrobeCharacter({
     const head = equipped.head && renders[equipped.head]?.slot === "head" ? renders[equipped.head] : null;
     const eyes = equipped.eyes && renders[equipped.eyes]?.slot === "eyes" ? renders[equipped.eyes] : null;
     const neck = equipped.neck && renders[equipped.neck]?.slot === "neck" ? renders[equipped.neck] : null;
-    const upper = head || eyes || neck;
+    const upper = eyes || head || neck;
     if (!upper) return null;
     const seam = chin[species] - 1;
     const [noseX, noseY] = expressionNose[species][mood];
@@ -111,29 +112,48 @@ export function WardrobeCharacter({
                 </linearGradient>
                 <mask id={`${maskId}-top`} maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
                     <rect width="200" height="200" fill={`url(#${maskId}-top-fade)`} />
+                    {tail[species] && (
+                        <rect
+                            x="-20"
+                            y={tail[species][1]}
+                            width={tail[species][0] + 20}
+                            height="120"
+                            fill="black"
+                            filter={`url(#${maskId}-feather)`}
+                        />
+                    )}
                 </mask>
                 <filter id={`${maskId}-feather`}>
                     <feGaussianBlur stdDeviation="0.65" />
                 </filter>
                 {head && eyes && (
-                    <mask id={`${maskId}-face`} maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
-                        <path d={glassesBand(head, eyes)} fill="white" filter={`url(#${maskId}-feather)`} />
+                    <mask id={`${maskId}-hat`} maskUnits="userSpaceOnUse" x="-20" y="-20" width="240" height="240">
+                        <path d={hatRegion(head, 1)} fill="white" filter={`url(#${maskId}-feather)`} />
+                    </mask>
+                )}
+                {head && eyes && (
+                    <mask
+                        id={`${maskId}-under-hat`}
+                        maskUnits="userSpaceOnUse"
+                        x="-20"
+                        y="-20"
+                        width="240"
+                        height="240"
+                    >
+                        <rect x="-20" y="-20" width="240" height="240" fill="white" />
+                        <path d={hatRegion(head, -1.5)} transform={alignTo(eyes, head)} fill="black" />
                     </mask>
                 )}
             </defs>
-            {neck && upper !== neck ? (
-                <>
-                    {sprite(neck, undefined, equipped.neck)}
-                    {sprite(upper, `${maskId}-top`, head ? equipped.head : equipped.eyes)}
-                </>
-            ) : (
-                sprite(upper, undefined, head ? equipped.head : eyes ? equipped.eyes : equipped.neck)
-            )}
-            {head && eyes && (
-                <g mask={`url(#${maskId}-face)`}>
-                    <g transform={alignTo(head, eyes)}>{sprite(eyes, undefined, equipped.eyes)}</g>
-                </g>
-            )}
+            {neck && upper !== neck && sprite(neck, undefined, equipped.neck)}
+            <g mask={head && eyes ? `url(#${maskId}-under-hat)` : undefined}>
+                {sprite(
+                    upper,
+                    neck && upper !== neck ? `${maskId}-top` : undefined,
+                    eyes ? equipped.eyes : head ? equipped.head : equipped.neck,
+                )}
+            </g>
+            {head && eyes && <g transform={alignTo(eyes, head)}>{sprite(head, `${maskId}-hat`, equipped.head)}</g>}
             {mood !== "calm" && (
                 <>
                     <defs>
@@ -152,11 +172,7 @@ export function WardrobeCharacter({
                             height="200"
                         >
                             {eyes && lensHoles[species][equipped.eyes ?? ""] && (
-                                <g
-                                    fill="white"
-                                    filter={`url(#${maskId}-expression-edge)`}
-                                    transform={head ? alignTo(head, eyes) : undefined}
-                                >
+                                <g fill="white" filter={`url(#${maskId}-expression-edge)`}>
                                     {lensHoles[species][equipped.eyes ?? ""].map(([cx, cy, rx, ry]) => (
                                         <ellipse key={cx} cx={cx} cy={cy} rx={rx} ry={ry} />
                                     ))}
@@ -166,7 +182,7 @@ export function WardrobeCharacter({
                                 <path
                                     d={outline(
                                         [80, 120],
-                                        (eyes.mask ?? []).map((y) => alignY(upper, eyes, y)),
+                                        eyes.mask ?? [],
                                         mouthBaseByMood[`${species}-${mood}`] ?? mouthBase[species],
                                     )}
                                     fill="white"
@@ -201,12 +217,6 @@ export function WardrobeCharacter({
     );
 }
 
-function alignY(target: WornRender, source: WornRender, y: number) {
-    const [targetScale, , targetY] = target.fit ?? [1, 0, 0];
-    const [sourceScale, , sourceY] = source.fit ?? [1, 0, 0];
-    return 190 + targetY + ((y - 190 - sourceY) * targetScale) / sourceScale;
-}
-
 function alignTo(target: WornRender, source: WornRender) {
     const [targetScale, targetX, targetY] = target.fit ?? [1, 0, 0];
     const [sourceScale, sourceX, sourceY] = source.fit ?? [1, 0, 0];
@@ -216,13 +226,20 @@ function alignTo(target: WornRender, source: WornRender) {
     return `translate(${x} ${y}) scale(${ratio})`;
 }
 
-function glassesBand(head: WornRender, eyes: WornRender) {
+function hatRegion(head: WornRender, offset: number) {
     const brim = head.mask ?? [];
-    const under = (eyes.mask ?? []).map((y) => alignY(head, eyes, y)).reverse();
-    const [left, right] = head.band ?? [head.sides?.[0] == null ? 38 : 58, head.sides?.[1] == null ? 162 : 142];
-    const top = brim.map((y, index) => `${68 + (64 * index) / (brim.length - 1)} ${y + 1.5}`);
-    const bottom = under.map((y, index) => `${120 - (40 * index) / (under.length - 1)} ${y + 1}`);
-    return `M${left} ${brim[0] + 4}L${top.join("L")}L${right} ${brim[brim.length - 1] + 4}L${right} 106L${bottom.join("L")}L${left} 106Z`;
+    const first = brim[0] + offset;
+    const last = brim[brim.length - 1] + offset;
+    const edge = brim.map(
+        (y, index) => `${132 - (64 * index) / (brim.length - 1)} ${brim[brim.length - 1 - index] + offset}`,
+    );
+    if (head.band) {
+        const [left, right, bottom] = head.band;
+        return `M-20 -20H220V${bottom + offset}H${right}V${last}L${edge.join("L")}L${left} ${first}V${bottom + offset}H-20Z`;
+    }
+    const leftSide = head.sides?.[0] == null ? first : head.sides[0] + offset;
+    const rightSide = head.sides?.[1] == null ? last : head.sides[1] + offset;
+    return `M-20 -20H220V${rightSide}L${edge.join("L")}L-20 ${leftSide}Z`;
 }
 
 function outline([left, right]: [number, number], tops: number[], base: string, sides?: (number | null)[]) {
