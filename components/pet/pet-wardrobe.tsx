@@ -1,7 +1,15 @@
 import type { PetEquipped, PetMood, PetSpecies } from "types/pet";
 import assets from "./pet-assets.json";
 
-type WornRender = { src: string; slot: string; face: number[]; mask?: number[]; sides?: (number | null)[] };
+type WornRender = {
+    src: string;
+    slot: string;
+    face: number[];
+    mask?: number[];
+    sides?: (number | null)[];
+    band?: number[];
+    fit?: number[];
+};
 const wardrobe: Record<PetSpecies, Record<string, WornRender>> = assets.wardrobe;
 const chin: Record<PetSpecies, number> = { bulldog: 124.7, monkey: 119.1, sphynx: 110.3 };
 const expressionSpan: Record<PetSpecies, [number, number]> = {
@@ -101,47 +109,31 @@ export function WardrobeCharacter({
                     <stop stopColor="white" />
                     <stop offset="1" stopColor="black" />
                 </linearGradient>
-                <linearGradient
-                    id={`${maskId}-body-fade`}
-                    x1="0"
-                    y1={seam - 1}
-                    x2="0"
-                    y2={seam + 1}
-                    gradientUnits="userSpaceOnUse"
-                >
-                    <stop stopColor="black" />
-                    <stop offset="1" stopColor="white" />
-                </linearGradient>
                 <mask id={`${maskId}-top`} maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
                     <rect width="200" height="200" fill={`url(#${maskId}-top-fade)`} />
-                </mask>
-                <mask id={`${maskId}-body`} maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
-                    <rect width="200" height="200" fill={`url(#${maskId}-body-fade)`} />
                 </mask>
                 <filter id={`${maskId}-feather`}>
                     <feGaussianBlur stdDeviation="0.65" />
                 </filter>
-                <mask id={`${maskId}-face`} maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
-                    <path
-                        d={
-                            species === "bulldog"
-                                ? "M56 82Q100 71 144 80L143 102Q126 113 100 113Q74 113 57 103Z"
-                                : "M55 81Q100 71 145 81L143 102Q125 111 100 111Q75 111 57 102Z"
-                        }
-                        fill="white"
-                        filter={`url(#${maskId}-feather)`}
-                    />
-                </mask>
+                {head && eyes && (
+                    <mask id={`${maskId}-face`} maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
+                        <path d={glassesBand(head, eyes)} fill="white" filter={`url(#${maskId}-feather)`} />
+                    </mask>
+                )}
             </defs>
             {neck && upper !== neck ? (
                 <>
-                    {sprite(neck, `${maskId}-body`, equipped.neck)}
+                    {sprite(neck, undefined, equipped.neck)}
                     {sprite(upper, `${maskId}-top`, head ? equipped.head : equipped.eyes)}
                 </>
             ) : (
                 sprite(upper, undefined, head ? equipped.head : eyes ? equipped.eyes : equipped.neck)
             )}
-            {head && eyes && sprite(eyes, `${maskId}-face`, equipped.eyes)}
+            {head && eyes && (
+                <g mask={`url(#${maskId}-face)`}>
+                    <g transform={alignTo(head, eyes)}>{sprite(eyes, undefined, equipped.eyes)}</g>
+                </g>
+            )}
             {mood !== "calm" && (
                 <>
                     <defs>
@@ -160,7 +152,11 @@ export function WardrobeCharacter({
                             height="200"
                         >
                             {eyes && lensHoles[species][equipped.eyes ?? ""] && (
-                                <g fill="white" filter={`url(#${maskId}-expression-edge)`}>
+                                <g
+                                    fill="white"
+                                    filter={`url(#${maskId}-expression-edge)`}
+                                    transform={head ? alignTo(head, eyes) : undefined}
+                                >
                                     {lensHoles[species][equipped.eyes ?? ""].map(([cx, cy, rx, ry]) => (
                                         <ellipse key={cx} cx={cx} cy={cy} rx={rx} ry={ry} />
                                     ))}
@@ -170,7 +166,7 @@ export function WardrobeCharacter({
                                 <path
                                     d={outline(
                                         [80, 120],
-                                        eyes.mask ?? [],
+                                        (eyes.mask ?? []).map((y) => alignY(upper, eyes, y)),
                                         mouthBaseByMood[`${species}-${mood}`] ?? mouthBase[species],
                                     )}
                                     fill="white"
@@ -203,6 +199,30 @@ export function WardrobeCharacter({
             )}
         </g>
     );
+}
+
+function alignY(target: WornRender, source: WornRender, y: number) {
+    const [targetScale, , targetY] = target.fit ?? [1, 0, 0];
+    const [sourceScale, , sourceY] = source.fit ?? [1, 0, 0];
+    return 190 + targetY + ((y - 190 - sourceY) * targetScale) / sourceScale;
+}
+
+function alignTo(target: WornRender, source: WornRender) {
+    const [targetScale, targetX, targetY] = target.fit ?? [1, 0, 0];
+    const [sourceScale, sourceX, sourceY] = source.fit ?? [1, 0, 0];
+    const ratio = targetScale / sourceScale;
+    const x = 100 + targetX - (100 + sourceX) * ratio;
+    const y = 190 + targetY - (190 + sourceY) * ratio;
+    return `translate(${x} ${y}) scale(${ratio})`;
+}
+
+function glassesBand(head: WornRender, eyes: WornRender) {
+    const brim = head.mask ?? [];
+    const under = (eyes.mask ?? []).map((y) => alignY(head, eyes, y)).reverse();
+    const [left, right] = head.band ?? [head.sides?.[0] == null ? 38 : 58, head.sides?.[1] == null ? 162 : 142];
+    const top = brim.map((y, index) => `${68 + (64 * index) / (brim.length - 1)} ${y + 1.5}`);
+    const bottom = under.map((y, index) => `${120 - (40 * index) / (under.length - 1)} ${y + 1}`);
+    return `M${left} ${brim[0] + 4}L${top.join("L")}L${right} ${brim[brim.length - 1] + 4}L${right} 106L${bottom.join("L")}L${left} 106Z`;
 }
 
 function outline([left, right]: [number, number], tops: number[], base: string, sides?: (number | null)[]) {
