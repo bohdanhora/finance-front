@@ -1,4 +1,4 @@
-import axios, { AxiosInstance } from "axios";
+import axios, { AxiosInstance, isAxiosError } from "axios";
 import { Routes } from "constants/routes";
 import Cookies from "js-cookie";
 import { getAuthCookieOptions, isRememberedSession } from "lib/auth-helper";
@@ -18,13 +18,18 @@ const accountAxios = axios.create({
     baseURL: `${url}/auth`,
 });
 
+class SessionRejected extends Error {}
+
 let pendingRefresh: Promise<string> | null = null;
 
 const requestNewTokens = async () => {
     const refreshToken = Cookies.get("refreshToken");
-    if (!refreshToken) throw new Error("No refresh token found");
+    if (!refreshToken) throw new SessionRejected();
 
-    const res = await authAxios.post("/refresh", { refreshToken });
+    const res = await authAxios.post("/refresh", { refreshToken }).catch((error) => {
+        const status = isAxiosError(error) ? error.response?.status : undefined;
+        throw status === 401 || status === 403 ? new SessionRejected() : error;
+    });
     const cookieOptions = getAuthCookieOptions(isRememberedSession());
 
     Cookies.set("accessToken", res.data.accessToken, cookieOptions);
@@ -74,8 +79,8 @@ const withSession = (instance: AxiosInstance) => {
                     return instance(originalRequest);
                 },
                 (refreshError) => {
-                    endLocalSession();
-                    return Promise.reject(refreshError);
+                    if (refreshError instanceof SessionRejected) endLocalSession();
+                    return Promise.reject(refreshError instanceof SessionRejected ? error : refreshError);
                 },
             );
         },
