@@ -11,7 +11,7 @@ type WornRender = {
     fit?: number[];
 };
 const wardrobe: Record<PetSpecies, Record<string, WornRender>> = assets.wardrobe;
-const chin: Record<PetSpecies, number> = { bulldog: 124.7, monkey: 119.1, sphynx: 110.3 };
+const noseToChin: Record<PetSpecies, number> = { bulldog: 29, monkey: 24, sphynx: 15.5 };
 const tail: Partial<Record<PetSpecies, [number, number]>> = { monkey: [54, 112], sphynx: [68, 98] };
 const expressionSpan: Record<PetSpecies, [number, number]> = {
     bulldog: [69, 131],
@@ -89,7 +89,16 @@ export function WardrobeCharacter({
     const neck = equipped.neck && renders[equipped.neck]?.slot === "neck" ? renders[equipped.neck] : null;
     const upper = eyes || head || neck;
     if (!upper) return null;
-    const seam = chin[species] - 1;
+    const chinAt = (render: WornRender) => 96.67 + render.face[2] + noseToChin[species] * render.face[0];
+    const seam = chinAt(upper);
+    const bodySeam = neck ? chinAt(neck) : seam;
+    const tailStart = tail[species];
+    const tailRegion = (top: number, side: number) =>
+        tailStart
+            ? `M-20 ${tailStart[1] + top}H${tailStart[0] + side}L${tailStart[0] + side + 16} ${tailStart[1] + 16}V220H-20Z`
+            : undefined;
+    const upperTail = tailRegion(-2, 4);
+    const neckTail = tailRegion(2, 0);
     const [noseX, noseY] = expressionNose[species][mood];
     const [faceScale, faceX, faceY] = upper.face;
     const faceSize = 172 * faceScale;
@@ -112,16 +121,11 @@ export function WardrobeCharacter({
                 </linearGradient>
                 <mask id={`${maskId}-top`} maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
                     <rect width="200" height="200" fill={`url(#${maskId}-top-fade)`} />
-                    {tail[species] && (
-                        <rect
-                            x="-20"
-                            y={tail[species][1]}
-                            width={tail[species][0] + 20}
-                            height="120"
-                            fill="black"
-                            filter={`url(#${maskId}-feather)`}
-                        />
-                    )}
+                    {upperTail && <path d={upperTail} fill="black" filter={`url(#${maskId}-feather)`} />}
+                </mask>
+                <mask id={`${maskId}-body`} maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
+                    <rect y={bodySeam - 1} width="200" height={201 - bodySeam} fill="white" />
+                    {neckTail && <path d={neckTail} fill="white" filter={`url(#${maskId}-feather)`} />}
                 </mask>
                 <filter id={`${maskId}-feather`}>
                     <feGaussianBlur stdDeviation="0.65" />
@@ -145,7 +149,11 @@ export function WardrobeCharacter({
                     </mask>
                 )}
             </defs>
-            {neck && upper !== neck && sprite(neck, undefined, equipped.neck)}
+            {neck && upper !== neck && (
+                <g transform={alignBody(upper, neck, seam, bodySeam)}>
+                    {sprite(neck, `${maskId}-body`, equipped.neck)}
+                </g>
+            )}
             <g mask={head && eyes ? `url(#${maskId}-under-hat)` : undefined}>
                 {sprite(
                     upper,
@@ -218,12 +226,19 @@ export function WardrobeCharacter({
 }
 
 function alignTo(target: WornRender, source: WornRender) {
-    const [targetScale, targetX, targetY] = target.fit ?? [1, 0, 0];
-    const [sourceScale, sourceX, sourceY] = source.fit ?? [1, 0, 0];
+    const [targetScale, targetX, targetY] = target.face;
+    const [sourceScale, sourceX, sourceY] = source.face;
     const ratio = targetScale / sourceScale;
     const x = 100 + targetX - (100 + sourceX) * ratio;
-    const y = 190 + targetY - (190 + sourceY) * ratio;
+    const y = 96.67 + targetY - (96.67 + sourceY) * ratio;
     return `translate(${x} ${y}) scale(${ratio})`;
+}
+
+function alignBody(target: WornRender, source: WornRender, targetChin: number, sourceChin: number) {
+    const scaleX = target.face[0] / source.face[0];
+    const x = 100 + target.face[1] - (100 + source.face[1]) * scaleX;
+    const scaleY = (190 - targetChin) / (190 - sourceChin);
+    return `translate(${x} ${190 * (1 - scaleY)}) scale(${scaleX} ${scaleY})`;
 }
 
 function hatRegion(head: WornRender, offset: number) {

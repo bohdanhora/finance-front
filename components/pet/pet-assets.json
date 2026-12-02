@@ -805,7 +805,7 @@
                 ]
             },
             "shades": {
-                "src": "/pets/worn/monkey-shades.webp",
+                "src": "/pets/worn/monkey-shades-refined.webp",
                 "slot": "eyes",
                 "fit": [1.09, 0.25, -0.75],
                 "face": [0.885, -1.67, 1.67],
