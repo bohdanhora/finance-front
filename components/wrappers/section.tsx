@@ -55,10 +55,3 @@ export const StatGrid = ({
         {children}
     </div>
 );
-
-export const SubHeading = ({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) => (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1">
-        <h3 className="label text-ink">{children}</h3>
-        {aside && <div className="text-sm tabular-nums">{aside}</div>}
-    </div>
-);

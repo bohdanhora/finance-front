@@ -246,7 +246,7 @@ function hatRegion(head: WornRender, offset: number) {
     const first = brim[0] + offset;
     const last = brim[brim.length - 1] + offset;
     const edge = brim.map(
-        (y, index) => `${132 - (64 * index) / (brim.length - 1)} ${brim[brim.length - 1 - index] + offset}`,
+        (_, index) => `${132 - (64 * index) / (brim.length - 1)} ${brim[brim.length - 1 - index] + offset}`,
     );
     if (head.band) {
         const [left, right, bottom] = head.band;

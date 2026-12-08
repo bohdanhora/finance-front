@@ -36,7 +36,23 @@ import { ExportReportDialog } from "./dialogs/export-report";
 import { getCurrencySymbol } from "lib/currency";
 import { CategoryBadge } from "components/categories/category-icon";
 import { getCategoryLabel } from "constants/categories";
-import { cardIdOf, findCardById, isTransfer, transactionsForCard, transferDirection } from "lib/cards";
+import {
+    ALL_CARDS,
+    cardIdOf,
+    findCardById,
+    isTransfer,
+    resolveCardFilter,
+    transactionsForCard,
+    transferDirection,
+} from "lib/cards";
+import { CardFilter } from "components/cards/card-filter";
+import {
+    EMPTY_OPERATION_FILTERS,
+    OperationFilters,
+    OperationFiltersButton,
+    countOperationFilters,
+    matchesOperationFilters,
+} from "./operation-filters";
 import { CardSwatch, useCardName } from "components/cards/card-face";
 import { listMonths, toMonthKey } from "lib/statistics";
 import { formatDayHeading, formatMonthKey } from "lib/date-locale";
@@ -74,6 +90,7 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
     const [selectedMonth, setSelectedMonth] = useState("all");
     const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
     const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
+    const [advancedFilters, setAdvancedFilters] = useState<OperationFilters>(EMPTY_OPERATION_FILTERS);
     const [currentPage, setCurrentPage] = useState(1);
     const [clearTotalsChck, setClearTotalsChck] = useState<CheckedState>(false);
     const [clearDialogOpen, setClearDialogOpen] = useState(false);
@@ -107,9 +124,10 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
             cardTransactions.filter(
                 (tx) =>
                     (selectedMonth === "all" || toMonthKey(tx.date) === selectedMonth) &&
-                    (typeFilter === "all" || tx.transactionType === typeFilter),
+                    (typeFilter === "all" || tx.transactionType === typeFilter) &&
+                    matchesOperationFilters(tx, advancedFilters),
             ),
-        [cardTransactions, selectedMonth, typeFilter],
+        [advancedFilters, cardTransactions, selectedMonth, typeFilter],
     );
 
     const filteredTransactions = useMemo(() => {
@@ -151,8 +169,14 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
         [store.essentialsArray, store.nextMonthEssentialsArray],
     );
 
+    const cardFilterActive = resolveCardFilter(store.selectedCardId, store.cards) !== ALL_CARDS;
     const filtersActive =
-        selectedMonth !== "all" || typeFilter !== "all" || selectedCategory !== "all" || searchTerm !== "";
+        selectedMonth !== "all" ||
+        typeFilter !== "all" ||
+        selectedCategory !== "all" ||
+        searchTerm !== "" ||
+        cardFilterActive ||
+        countOperationFilters(advancedFilters) > 0;
 
     const filteredTotals = useMemo(
         () =>
@@ -191,6 +215,12 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
         setCurrentPage(1);
     };
 
+    const handleAdvancedChange = (val: OperationFilters) => {
+        setAdvancedFilters(val);
+        setSelectedCategory("all");
+        setCurrentPage(1);
+    };
+
     const handleSortChange = (val: string) => {
         setSortOrder(val as SortOrder);
         setCurrentPage(1);
@@ -202,6 +232,8 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
         setSelectedMonth("all");
         setTypeFilter("all");
         setSortOrder("newest");
+        setAdvancedFilters(EMPTY_OPERATION_FILTERS);
+        if (cardFilterActive) store.setSelectedCardId(ALL_CARDS);
         setCurrentPage(1);
     };
 
@@ -279,7 +311,7 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
         }
     };
 
-    if (!cardTransactions.length) {
+    if (!store.transactions.length || (compact && !cardTransactions.length)) {
         return (
             <div className="panel border-dashed px-4 py-10 text-center">
                 <p className="text-sm font-medium">{t("noSpends")}</p>
@@ -334,7 +366,7 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
                                     <SelectValue placeholder={t("allCategories")} />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">{t("all")}</SelectItem>
+                                    <SelectItem value="all">{t("allCategories")}</SelectItem>
                                     {uniqueCategories.map((cat) => (
                                         <SelectItem key={cat} value={cat}>
                                             {categoryLabel(cat)}
@@ -342,6 +374,7 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
                                     ))}
                                 </SelectContent>
                             </Select>
+                            <OperationFiltersButton value={advancedFilters} onChange={handleAdvancedChange} />
                             <Button
                                 variant="outline"
                                 onClick={() => setReportDialogOpen(true)}
@@ -402,9 +435,10 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
                     </div>
 
                     <div className="mt-2 grid grid-cols-2 gap-2 md:flex md:items-center">
+                        <CardFilter className="min-w-0 sm:w-full md:w-48" />
                         <Select value={selectedMonth} onValueChange={handleMonthChange}>
                             <SelectTrigger
-                                className="w-full min-w-0 *:data-[slot=select-value]:flex-1 md:w-52"
+                                className="w-full min-w-0 *:data-[slot=select-value]:flex-1 md:w-48"
                                 aria-label={t("month")}
                             >
                                 <CalendarDays className="size-3.5" />
@@ -421,7 +455,10 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
                         </Select>
                         <Select value={sortOrder} onValueChange={handleSortChange}>
                             <SelectTrigger
-                                className="w-full min-w-0 *:data-[slot=select-value]:flex-1 md:order-last md:w-52"
+                                className={twMerge(
+                                    "w-full min-w-0 *:data-[slot=select-value]:flex-1 md:order-last md:w-48",
+                                    showCardColumn && "col-span-2",
+                                )}
                                 aria-label={t("sort")}
                             >
                                 <ArrowDownUp className="size-3.5" />

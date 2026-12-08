@@ -6,9 +6,10 @@ import { Layers } from "lucide-react";
 import { CardSwatch, useCardName } from "components/cards/card-face";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "components/ui/select";
 import { ALL_CARDS, resolveCardFilter } from "lib/cards";
+import { twMerge } from "lib/tw";
 import useStore from "store/general";
 
-export const CardFilter = () => {
+export const CardFilter = ({ className }: { className?: string }) => {
     const t = useTranslations("cards");
     const cards = useStore((state) => state.cards);
     const selectedCardId = useStore((state) => state.selectedCardId);
@@ -19,7 +20,7 @@ export const CardFilter = () => {
 
     return (
         <Select value={resolveCardFilter(selectedCardId, cards)} onValueChange={setSelectedCardId}>
-            <SelectTrigger aria-label={t("switcherLabel")} className="w-full sm:w-52">
+            <SelectTrigger aria-label={t("switcherLabel")} className={twMerge("w-full sm:w-52", className)}>
                 <SelectValue />
             </SelectTrigger>
             <SelectContent>

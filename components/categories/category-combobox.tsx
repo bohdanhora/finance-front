@@ -163,7 +163,7 @@ export const CategoryCombobox = ({
     }
 
     return (
-        <Popover open={open} onOpenChange={changeOpen}>
+        <Popover modal open={open} onOpenChange={changeOpen}>
             <PopoverTrigger asChild>{trigger}</PopoverTrigger>
             <PopoverContent
                 align="start"

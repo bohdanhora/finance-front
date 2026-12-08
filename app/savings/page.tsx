@@ -158,21 +158,17 @@ const SavingsPage = () => {
     const currencyBreakdown = (balances: Record<CURRENCY, number>) => (
         <div className="border-rule mt-3 border-t pt-2.5">
             <p className="label mb-1.5">{t("actualByCurrency")}</p>
-            <div className="grid grid-cols-3 gap-1.5">
-                {SAVINGS_CURRENCIES.map((currency) => {
-                    const amount = Math.max(balances[currency], 0);
-
-                    return (
-                        <div
-                            key={currency}
-                            title={nativeMoney(amount, currency)}
-                            className="border-rule min-w-0 border-l pl-2"
-                        >
+            <div className="space-y-1">
+                {SAVINGS_CURRENCIES.filter((currency) => balances[currency] > 0 || currency === store.userCurrency).map(
+                    (currency) => (
+                        <div key={currency} className="flex items-baseline justify-between gap-3">
                             <p className="label">{currency}</p>
-                            <p className="text-ink truncate text-xs font-semibold">{nativeMoney(amount, currency)}</p>
+                            <p className="text-ink min-w-0 truncate font-mono text-xs font-semibold tabular-nums">
+                                {nativeMoney(Math.max(balances[currency], 0), currency)}
+                            </p>
                         </div>
-                    );
-                })}
+                    ),
+                )}
             </div>
         </div>
     );

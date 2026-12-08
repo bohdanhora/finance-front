@@ -170,7 +170,7 @@ const budgetOf = (input: AssistantContextInput, today: Date) => {
     return safeToSpend({ scope, today });
 };
 
-const payCycleBlock = (input: AssistantContextInput, result: SafeToSpend | null) => {
+const payCycleBlock = (result: SafeToSpend | null) => {
     if (!result) return "";
     const { cycle } = result;
     const after = result.afterPayday;
@@ -413,7 +413,7 @@ export const buildAccountSnapshot = (input: AssistantContextInput): string => {
         `History: ${input.transactions.length} transactions${dates.length ? ` from ${dayjs(Math.min(...dates)).format("YYYY-MM-DD")} to ${dayjs(Math.max(...dates)).format("YYYY-MM-DD")}` : ""}. ${input.transactions.length <= limit ? "Every one of them is listed at the end of this snapshot." : `The newest ${limit} are listed at the end; query_transactions reaches all of them.`}`,
         "",
         cardsBlock(input),
-        payCycleBlock(input, budgetOf(input, today)),
+        payCycleBlock(budgetOf(input, today)),
         block("This calendar month", [
             `Income ${money(totals.income)}, expenses ${money(totals.expense)}, result ${money(totals.income - totals.expense)}, ${totals.count} records`,
             `Average expense ${money(totals.averageExpense)}, largest ${totals.largestExpense ? `${money(totals.largestExpense.value)} (${totals.largestExpense.description || totals.largestExpense.categorie})` : "none"}`,

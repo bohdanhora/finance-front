@@ -50,27 +50,6 @@ export const formatCurrency = (num: number) => {
 export const formatSignedCurrency = (num: number) =>
     roundMoney(num) < 0 ? `-${formatCurrency(-num)}` : formatCurrency(num);
 
-export const calculateDailyBudget = (totalAmount: number) => {
-    const today = new Date();
-    const currentYear = today.getFullYear();
-    const currentMonth = today.getMonth();
-
-    const lastDayOfMonth = new Date(currentYear, currentMonth + 1, 0);
-    const daysLeft = lastDayOfMonth.getDate() - today.getDate() + 1;
-
-    if (daysLeft <= 0) {
-        throw new Error("error month");
-    }
-
-    const dailyBudget = totalAmount / daysLeft;
-
-    const result = {
-        daysLeft,
-        dailyBudget,
-    };
-    return result;
-};
-
 export const calculateSavings = (totalAmount: number, percentage: number) => {
     const percentageToSave = percentage / 100;
     const saved = Number((totalAmount * percentageToSave).toFixed(2));

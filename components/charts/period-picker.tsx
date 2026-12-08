@@ -138,7 +138,7 @@ export const PeriodPicker = ({
     return (
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             <Select value={period.kind} onValueChange={(value) => changeKind(value as PeriodKind)}>
-                <SelectTrigger aria-label={t("periodKind")} className="w-full sm:w-52">
+                <SelectTrigger aria-label={t("periodKind")} className="w-full sm:w-auto sm:min-w-52">
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -165,7 +165,7 @@ export const PeriodPicker = ({
                         <button
                             type="button"
                             aria-label={t("period.custom")}
-                            className="border-rule hover:bg-wash flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 border-x px-2 text-center text-sm font-medium transition-colors sm:w-52 sm:flex-none"
+                            className="border-rule hover:bg-wash flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 border-x px-3 text-center text-sm font-medium whitespace-nowrap transition-colors sm:min-w-52 sm:flex-none"
                         >
                             <CalendarDays className="text-ink-faint size-3.5 shrink-0" />
                             <span className="truncate first-letter:uppercase">{label(period)}</span>

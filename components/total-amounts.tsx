@@ -8,6 +8,8 @@ import { CURRENCY } from "constants/index";
 import { convertToAllCurrencies, getCurrencySymbol } from "lib/currency";
 import { filterByMonth, monthTotals, toMonthKey } from "lib/statistics";
 import { statisticsTransactions } from "lib/cards";
+import { roundMoney } from "lib/money";
+import { twMerge } from "lib/tw";
 import { Section } from "./wrappers/section";
 import { AnimatedMoney } from "./animated-number";
 
@@ -49,8 +51,13 @@ export const TotalAmounts = () => {
 
     const cell = (value: { default: number } & Partial<Record<CURRENCY, number>>, income: boolean) => (
         <td className="border-rule border-l px-3 py-4 text-right align-top sm:px-5">
-            <span className={income ? "figure text-good text-lg sm:text-xl" : "figure text-lg sm:text-xl"}>
-                {income ? "+" : "-"}
+            <span
+                className={twMerge(
+                    "figure text-lg whitespace-nowrap sm:text-xl",
+                    income && roundMoney(value.default) > 0 && "text-good",
+                )}
+            >
+                {roundMoney(value.default) > 0 && (income ? "+" : "-")}
                 <AnimatedMoney value={value.default} symbol={userSymbol} symbolClassName="text-ink-faint" />
             </span>
             {showAlt && (

@@ -46,6 +46,7 @@ const toDateValue = (date: Date) => {
 
 type DatePickerProps = Omit<React.ComponentProps<typeof Button>, "value" | "onChange"> & {
     value?: string;
+    placeholder?: string;
     onChange: (value: string) => void;
     disabledDates?: React.ComponentProps<typeof Calendar>["disabled"];
 };
@@ -61,10 +62,23 @@ type DatePickerShellProps = Omit<React.ComponentProps<typeof Button>, "value" | 
     onSelectDate: (value?: Date) => void;
     disabledDates?: React.ComponentProps<typeof Calendar>["disabled"];
     clearable?: boolean;
+    placeholder?: string;
 };
 
 const DatePickerShell = React.forwardRef<HTMLButtonElement, DatePickerShellProps>(
-    ({ selectedDate, onSelectDate, disabledDates, clearable = false, className, disabled, ...triggerProps }, ref) => {
+    (
+        {
+            selectedDate,
+            onSelectDate,
+            disabledDates,
+            clearable = false,
+            placeholder,
+            className,
+            disabled,
+            ...triggerProps
+        },
+        ref,
+    ) => {
         const locale = useLocale() as keyof typeof copy;
         const currentCopy = copy[locale] ?? copy.en;
         const dateLocale = locale === "ru" ? ru : locale === "ua" ? uk : enUS;
@@ -101,7 +115,7 @@ const DatePickerShell = React.forwardRef<HTMLButtonElement, DatePickerShellProps
                                       month: "long",
                                       year: "numeric",
                                   }).format(selectedDate)
-                                : currentCopy.placeholder}
+                                : (placeholder ?? currentCopy.placeholder)}
                         </span>
                     </Button>
                 </PopoverTrigger>
