@@ -3,6 +3,11 @@ import type { NextConfig } from "next";
 
 const withNextIntl = createNextIntlPlugin();
 
-const nextConfig: NextConfig = {};
+const nextConfig: NextConfig = {
+    agentRules: false,
+    experimental: {
+        agentUpgrade: false,
+    },
+};
 
 export default withNextIntl(nextConfig);
