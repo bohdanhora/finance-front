@@ -47,7 +47,7 @@ export const AssistantChat = () => {
 
     const [open, setOpen] = useState(false);
     const [confirmClose, setConfirmClose] = useState(false);
-    const [messages, setMessages] = useState<AssistantMessage[]>([]);
+    const [messages, setMessages] = useState<AssistantMessage[]>(readAssistantChat);
     const [draft, setDraft] = useState("");
     const [streaming, setStreaming] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -74,10 +74,6 @@ export const AssistantChat = () => {
     };
     const { mutateAsync: addTransaction } = useSetNewTransaction();
     const { mutateAsync: transferBetweenCards } = useCardTransfer();
-
-    useEffect(() => {
-        setMessages(readAssistantChat());
-    }, []);
 
     useEffect(() => {
         const openChat = () => setOpen(true);

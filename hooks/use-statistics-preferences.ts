@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { CONNECTIONS_QUERY_KEY, putStatisticsPreferences, useConnections } from "api/connections";
@@ -49,20 +49,20 @@ const writeCache = (preferences: StatisticsPreferences) => {
 export const useStatisticsPreferences = () => {
     const queryClient = useQueryClient();
     const { data } = useConnections();
-    const [preferences, setPreferences] = useState<StatisticsPreferences>(EMPTY);
+    const [preferences, setPreferences] = useState<StatisticsPreferences>(readCache);
     const uploaded = useRef(false);
 
-    useEffect(() => {
-        setPreferences(readCache());
-    }, []);
+    const [syncedData, setSyncedData] = useState(data);
+    if (syncedData !== data) {
+        setSyncedData(data);
+        if (data?.statistics) setPreferences(sanitize(data.statistics));
+    }
 
     useEffect(() => {
         if (!data) return;
 
         if (data.statistics) {
-            const remote = sanitize(data.statistics);
-            setPreferences(remote);
-            writeCache(remote);
+            writeCache(sanitize(data.statistics));
             return;
         }
 
@@ -74,7 +74,9 @@ export const useStatisticsPreferences = () => {
     }, [data]);
 
     const latest = useRef(preferences);
-    latest.current = preferences;
+    useLayoutEffect(() => {
+        latest.current = preferences;
+    });
 
     const save = useCallback(
         (next: StatisticsPreferences) => {

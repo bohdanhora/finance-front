@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useMemo, useState } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import { toast } from "react-toastify";
 import { v4 as uuidv4 } from "uuid";
@@ -112,9 +112,9 @@ export const SavingsGoalDialog = ({ open, goal, capture = null, onOpenChange }: 
     });
     const links = useFieldArray({ control: form.control, name: "links" });
 
-    const targetAmount = Number(form.watch("targetAmount")) || 0;
-    const targetDate = form.watch("targetDate");
-    const selectedCurrency = form.watch("currency");
+    const targetAmount = Number(useWatch({ control: form.control, name: "targetAmount" })) || 0;
+    const targetDate = useWatch({ control: form.control, name: "targetDate" });
+    const selectedCurrency = useWatch({ control: form.control, name: "currency" });
     const sharedSavings = getSavingsBalance(storeSavingsOperations, selectedCurrency, {
         usdToUah,
         eurToUah,
@@ -128,7 +128,7 @@ export const SavingsGoalDialog = ({ open, goal, capture = null, onOpenChange }: 
         return date;
     }, []);
 
-    const watchedLinks = form.watch("links");
+    const watchedLinks = useWatch({ control: form.control, name: "links" });
     const linksKey = JSON.stringify(watchedLinks.map(({ value }) => normalizeGoalUrl(value)));
     const [previewUrls, setPreviewUrls] = useState<(string | null)[]>([]);
     const [brokenImages, setBrokenImages] = useState<string[]>([]);
@@ -170,7 +170,7 @@ export const SavingsGoalDialog = ({ open, goal, capture = null, onOpenChange }: 
         return image && !brokenImages.includes(image) ? image : undefined;
     };
     const availableImages = [...new Set(previewUrls.map(imageOf).filter((image): image is string => Boolean(image)))];
-    const chosenImage = form.watch("image");
+    const chosenImage = useWatch({ control: form.control, name: "image" });
     const coverImage = availableImages.includes(chosenImage) ? chosenImage : availableImages[0];
 
     const { dirtyFields } = form.formState;
@@ -466,7 +466,7 @@ export const SavingsGoalDialog = ({ open, goal, capture = null, onOpenChange }: 
                                                         image={imageOf(previewUrls[index])}
                                                         loading={Boolean(
                                                             previewFor(previewUrls[index])?.isFetching &&
-                                                                !previewFor(previewUrls[index])?.data,
+                                                            !previewFor(previewUrls[index])?.data,
                                                         )}
                                                         selectable={availableImages.length > 1}
                                                         selected={

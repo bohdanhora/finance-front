@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { UseFormReturn } from "react-hook-form";
+import { UseFormReturn, useWatch } from "react-hook-form";
 import { useTranslations } from "next-intl";
 
 import { CURRENCY } from "constants/index";
@@ -20,7 +20,7 @@ export type EssentialFormValues = {
 
 export const useCategorySuggestion = (form: UseFormReturn<EssentialFormValues>) => {
     const touchedRef = useRef(false);
-    const title = form.watch("title");
+    const title = useWatch({ control: form.control, name: "title" });
 
     useEffect(() => {
         if (touchedRef.current) return;

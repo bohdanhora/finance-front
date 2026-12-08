@@ -27,7 +27,6 @@ type CurrencyDropdownProps = {
 export const CurrencyDropdown = ({ rate = 0 }: CurrencyDropdownProps) => {
     const store = useBankStore();
     const setStoreCurrency = useBankStore((state) => state.setCurrency);
-    const [currency, setCurrency] = React.useState("");
     const router = useRouter();
     const t = useTranslations("navbar");
     const selectedCurrency = store.currency === CURRENCY.EUR ? CURRENCY.EUR : CURRENCY.USD;
@@ -37,10 +36,8 @@ export const CurrencyDropdown = ({ rate = 0 }: CurrencyDropdownProps) => {
 
         if (cookieCurrency) {
             setStoreCurrency(cookieCurrency);
-            setCurrency(cookieCurrency);
         } else {
             setStoreCurrency(CURRENCY.USD);
-            setCurrency(CURRENCY.USD);
             Cookies.set(CURRENCY_COOKIES_NAME, CURRENCY.USD, COOKIE_OPTIONS);
             router.refresh();
         }
@@ -48,7 +45,6 @@ export const CurrencyDropdown = ({ rate = 0 }: CurrencyDropdownProps) => {
 
     const changeCurrency = (newCurrency: string) => {
         setStoreCurrency(newCurrency);
-        setCurrency(newCurrency);
 
         Cookies.set(CURRENCY_COOKIES_NAME, newCurrency, COOKIE_OPTIONS);
         router.refresh();
@@ -75,7 +71,7 @@ export const CurrencyDropdown = ({ rate = 0 }: CurrencyDropdownProps) => {
                 </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={10} className="w-44">
-                <DropdownMenuRadioGroup value={currency} onValueChange={changeCurrency}>
+                <DropdownMenuRadioGroup value={store.currency} onValueChange={changeCurrency}>
                     <DropdownMenuRadioItem value={CURRENCY.USD}>{t("usd")}</DropdownMenuRadioItem>
                     <DropdownMenuRadioItem value={CURRENCY.EUR}>{t("eur")}</DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>

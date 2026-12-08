@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "react-toastify";
 
@@ -49,13 +49,18 @@ export const EssentialPaymentDialog = ({ essential, type, open, onOpenChange }: 
         [essential, hasValidAmount, numericAmount, plannedAmount],
     );
 
-    useEffect(() => {
-        if (!open || !essential) return;
-        const { userCurrency } = useStore.getState();
-        setActualAmount(toMoneyInput(essential.paidAmount ?? currentForeignAmount(essential, userCurrency, rates)));
-        setError(null);
-        setCardId(defaultCardId(useStore.getState().selectedCardId, useStore.getState().cards));
-    }, [essential, open, rates]);
+    const syncKey = open && essential ? `${essential.id}:${rates.usdToUah}:${rates.eurToUah}` : "";
+    const [syncedKey, setSyncedKey] = useState("");
+    if (syncedKey !== syncKey) {
+        setSyncedKey(syncKey);
+        if (open && essential) {
+            setActualAmount(
+                toMoneyInput(essential.paidAmount ?? currentForeignAmount(essential, store.userCurrency, rates)),
+            );
+            setError(null);
+            setCardId(defaultCardId(store.selectedCardId, store.cards));
+        }
+    }
 
     const submit = async () => {
         if (!essential) return;
@@ -198,7 +203,9 @@ export const EssentialPaymentDialog = ({ essential, type, open, onOpenChange }: 
                                     {symbol}
                                 </span>
                             </div>
-                            {foreign && <p className="text-ink-faint text-xs">{t("foreignHint", { currency: symbol })}</p>}
+                            {foreign && (
+                                <p className="text-ink-faint text-xs">{t("foreignHint", { currency: symbol })}</p>
+                            )}
                             {error && <p className="text-signal text-sm">{error}</p>}
                         </div>
 

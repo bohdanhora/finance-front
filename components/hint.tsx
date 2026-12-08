@@ -47,10 +47,7 @@ export const Hint = ({ text }: { text: string }) => {
     }, []);
 
     useLayoutEffect(() => {
-        if (!open) {
-            setPosition(null);
-            return;
-        }
+        if (!open) return;
         place();
     }, [open, place, text]);
 

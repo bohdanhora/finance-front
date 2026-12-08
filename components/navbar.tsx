@@ -40,7 +40,6 @@ export const Navbar = () => {
     const pathname = usePathname();
 
     const [isRedirecting, setIsRedirecting] = useState(false);
-    const [buy, setBuy] = useState(0);
 
     const store = useBankStore();
     const setUsd = useBankStore((state) => state.setUsd);
@@ -80,17 +79,12 @@ export const Navbar = () => {
         setEur(eurObj);
     }, [currency, setEur, setUsd]);
 
-    useEffect(() => {
-        if (store.currency === CURRENCY.EUR) {
-            setBuy(store.eur?.rateBuy || 0);
-            return;
-        }
-        if (store.currency === CURRENCY.USD) {
-            setBuy(store.usd?.rateBuy || 0);
-            return;
-        }
-        setBuy(0);
-    }, [store.currency, store.usd, store.eur]);
+    const buy =
+        store.currency === CURRENCY.EUR
+            ? store.eur?.rateBuy || 0
+            : store.currency === CURRENCY.USD
+              ? store.usd?.rateBuy || 0
+              : 0;
 
     const navItems: NavItem[] = [
         { href: Routes.HOME, label: tNav("dashboard"), Icon: LayoutDashboard },

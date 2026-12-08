@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useTranslations } from "next-intl";
@@ -82,8 +82,8 @@ export const ExpectedIncomeDialog = ({ triggerLabel }: { triggerLabel?: string }
         defaultValues: getEmptyValues(store.userCurrency),
     });
 
-    const currency = form.watch("currency");
-    const enteredAmount = Number(form.watch("amount")) || 0;
+    const currency = useWatch({ control: form.control, name: "currency" });
+    const enteredAmount = Number(useWatch({ control: form.control, name: "amount" })) || 0;
     const isForeign = currency !== store.userCurrency;
     const convertedPreview =
         isForeign && enteredAmount > 0
@@ -160,16 +160,18 @@ export const ExpectedIncomeDialog = ({ triggerLabel }: { triggerLabel?: string }
     };
 
     const listActionRef = useRef<(action: ListAction, id: string) => void>(() => {});
-    listActionRef.current = (action, id) => {
-        const income = store.expectedIncomes.find((item) => item.id === id);
-        if (!income) return;
-        if (action === "remove") {
-            remove(id);
-            return;
-        }
-        setOpen(true);
-        startEditing(income);
-    };
+    useLayoutEffect(() => {
+        listActionRef.current = (action, id) => {
+            const income = store.expectedIncomes.find((item) => item.id === id);
+            if (!income) return;
+            if (action === "remove") {
+                remove(id);
+                return;
+            }
+            setOpen(true);
+            startEditing(income);
+        };
+    });
 
     useEffect(() => subscribeListAction("expectedIncome", (action, id) => listActionRef.current(action, id)), []);
 

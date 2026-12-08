@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+
+import { useHydrated } from "hooks/use-hydrated";
 
 import { type AssistantProvider, DEFAULT_PROVIDER_ID, getProvider } from "lib/assistant/providers";
 import {
@@ -37,31 +39,38 @@ const read = (): Omit<AssistantSettings, "ready"> => {
     };
 };
 
+type Snapshot = Omit<AssistantSettings, "ready">;
+
+const SERVER_SNAPSHOT: Snapshot = {
+    provider: getProvider(DEFAULT_PROVIDER_ID),
+    apiKey: null,
+    model: getProvider(DEFAULT_PROVIDER_ID).defaultModel,
+    baseURL: "",
+    models: [],
+    connected: false,
+};
+
+let cached: { key: string; value: Snapshot } | null = null;
+
+const snapshot = (): Snapshot => {
+    const value = read();
+    const key = JSON.stringify([value.provider.id, value.apiKey, value.model, value.baseURL, value.models]);
+    if (cached?.key !== key) cached = { key, value };
+    return cached.value;
+};
+
+const subscribe = (onChange: () => void) => {
+    window.addEventListener(ASSISTANT_KEY_EVENT, onChange);
+    window.addEventListener("storage", onChange);
+    return () => {
+        window.removeEventListener(ASSISTANT_KEY_EVENT, onChange);
+        window.removeEventListener("storage", onChange);
+    };
+};
+
 export const useAssistantSettings = (): AssistantSettings => {
-    const [state, setState] = useState<Omit<AssistantSettings, "ready">>(() => ({
-        provider: getProvider(DEFAULT_PROVIDER_ID),
-        apiKey: null,
-        model: getProvider(DEFAULT_PROVIDER_ID).defaultModel,
-        baseURL: "",
-        models: [],
-        connected: false,
-    }));
-    const [ready, setReady] = useState(false);
-
-    const sync = useCallback(() => setState(read()), []);
-
-    useEffect(() => {
-        sync();
-        setReady(true);
-
-        window.addEventListener(ASSISTANT_KEY_EVENT, sync);
-        window.addEventListener("storage", sync);
-
-        return () => {
-            window.removeEventListener(ASSISTANT_KEY_EVENT, sync);
-            window.removeEventListener("storage", sync);
-        };
-    }, [sync]);
+    const state = useSyncExternalStore(subscribe, snapshot, () => SERVER_SNAPSHOT);
+    const ready = useHydrated();
 
     return { ...state, ready };
 };

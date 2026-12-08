@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { twMerge } from "lib/tw";
 import { XIcon } from "lucide-react";
@@ -190,18 +190,16 @@ export const CycleReviewBanner = ({
     onOpen: () => void;
 }) => {
     const t = useTranslations("health.review");
-    const [seen, setSeen] = useState<string | null>("pending");
+    const [seen, setSeen] = useState<string | null>(readSeen);
     const key = cycle.start.format("YYYY-MM-DD");
     const { review } = useCycleReview(cycle, transactions);
-
-    useEffect(() => setSeen(readSeen()), []);
 
     const dismiss = () => {
         writeSeen(key);
         setSeen(key);
     };
 
-    if (!cycle.anchored || cycle.daysElapsed > FRESH_DAYS || seen === key || seen === "pending") return null;
+    if (!cycle.anchored || cycle.daysElapsed > FRESH_DAYS || seen === key) return null;
     if (review.income <= 0 && review.spending <= 0) return null;
 
     return (

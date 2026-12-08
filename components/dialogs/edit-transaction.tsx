@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
@@ -60,10 +60,13 @@ interface Props {
 export const EditTransactionDialog = ({ transaction, open, onOpenChange, onSubmit }: Props) => {
     const t = useTranslations();
     const userCurrency = useStore((state) => state.userCurrency);
+    const cards = useStore((state) => state.cards);
     const usdToUah = useBankStore((state) => state.usd?.rateBuy ?? 0);
     const eurToUah = useBankStore((state) => state.eur?.rateBuy ?? 0);
     const validationMessages = useValidationMessages();
     const [cardId, setCardId] = useState("");
+    const cardSyncKey = open ? `${transaction?.id ?? ""}` : null;
+    const [syncedCardKey, setSyncedCardKey] = useState<string | null>(null);
 
     const rates = useMemo(() => ({ usdToUah, eurToUah }), [eurToUah, usdToUah]);
     const formSchema = useMemo(
@@ -76,10 +79,10 @@ export const EditTransactionDialog = ({ transaction, open, onOpenChange, onSubmi
         defaultValues: getEmptyTransactionValues(userCurrency),
     });
 
-    const selectedCategory = form.watch("categories");
-    const savingsCurrency = form.watch("savingsCurrency");
-    const savingsRate = form.watch("savingsRate");
-    const value = Number(form.watch("value")) || 0;
+    const selectedCategory = useWatch({ control: form.control, name: "categories" });
+    const savingsCurrency = useWatch({ control: form.control, name: "savingsCurrency" });
+    const savingsRate = useWatch({ control: form.control, name: "savingsRate" });
+    const value = Number(useWatch({ control: form.control, name: "value" })) || 0;
 
     const isSavingsExpense = selectedCategory === "savings" && transaction?.transactionType === TransactionEnum.EXPENSE;
     const currentRate = savingsCurrency === userCurrency ? 1 : getExchangeRate(savingsCurrency, userCurrency, rates);
@@ -87,10 +90,14 @@ export const EditTransactionDialog = ({ transaction, open, onOpenChange, onSubmi
     const enteredRate = Number(savingsRate) || 0;
     const savedAmount = enteredRate > 0 ? roundMoney(value / enteredRate) : 0;
 
+    if (syncedCardKey !== cardSyncKey) {
+        setSyncedCardKey(cardSyncKey);
+        if (open) setCardId(transaction ? (cardIdOf(transaction, cards) ?? "") : "");
+    }
+
     useEffect(() => {
         if (!open) return;
 
-        setCardId(transaction ? (cardIdOf(transaction, useStore.getState().cards) ?? "") : "");
         form.reset(
             transaction
                 ? {

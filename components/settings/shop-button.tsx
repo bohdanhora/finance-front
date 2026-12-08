@@ -12,17 +12,15 @@ import { twMerge } from "lib/tw";
 export const ShopButton = () => {
     const t = useTranslations("shopButton");
     const linkRef = useRef<HTMLAnchorElement>(null);
-    const [code, setCode] = useState("");
+    const [code] = useState(() => (typeof window === "undefined" ? "" : buildBookmarklet(window.location.origin)));
     const [copied, setCopied] = useState(false);
 
     useEffect(() => {
-        const bookmarklet = buildBookmarklet(window.location.origin);
-        linkRef.current?.setAttribute("href", bookmarklet);
-        setCode(bookmarklet);
+        linkRef.current?.setAttribute("href", code);
         if (window.location.hash === "#shop-button") {
             linkRef.current?.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" });
         }
-    }, []);
+    }, [code]);
 
     const copy = async () => {
         if (!code || !navigator.clipboard) return;

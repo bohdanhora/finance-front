@@ -37,7 +37,7 @@ import { useValidationMessages } from "lib/validation";
 import { getCurrencySymbol } from "lib/currency";
 import { ListAction, subscribeListAction } from "lib/list-actions";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EssentialType } from "types/transactions";
 import { EssentialPaymentDialog } from "./essential-payment";
 import { EssentialCategoryField, useCategorySuggestion } from "components/essential-category-field";
@@ -273,16 +273,18 @@ export const EssentialSpends = ({ nextMonth, triggerLabel }: Props) => {
     const paymentType = nextMonth ? EssentialsType.NEXT_MONTH : EssentialsType.THIS_MONTH;
 
     const listActionRef = useRef<(action: ListAction, id: string) => void>(() => {});
-    listActionRef.current = (action, id) => {
-        const essential = arrayEssentials.find((item) => item.id === id);
-        if (!essential) return;
-        if (action === "remove") {
-            removeEssential(id);
-            return;
-        }
-        setOpen(true);
-        startEditing(essential);
-    };
+    useLayoutEffect(() => {
+        listActionRef.current = (action, id) => {
+            const essential = arrayEssentials.find((item) => item.id === id);
+            if (!essential) return;
+            if (action === "remove") {
+                removeEssential(id);
+                return;
+            }
+            setOpen(true);
+            startEditing(essential);
+        };
+    });
 
     useEffect(
         () =>

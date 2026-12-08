@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "react-toastify";
 
@@ -52,16 +52,20 @@ export const ExpectedIncomeReceiveDialog = ({ income, open, onOpenChange }: Prop
     const numericAmount = Number(actualAmount);
     const hasValidAmount = actualAmount.length > 0 && Number.isFinite(numericAmount) && numericAmount > 0;
 
-    useEffect(() => {
-        if (!open || !income) return;
-        const { userCurrency } = useStore.getState();
-        setActualAmount(toMoneyInput(income.receivedAmount ?? currentForeignAmount(income, userCurrency, rates)));
-        setAddToBalance(true);
-        setError(null);
-        const cards = useStore.getState().cards;
-        setCardId(findCardById(cards, income.cardId)?.id ?? defaultCardId(useStore.getState().selectedCardId, cards));
-        setChoice({ payOff: true, save: "" });
-    }, [income, open, rates]);
+    const syncKey = open && income ? `${income.id}:${rates.usdToUah}:${rates.eurToUah}` : "";
+    const [syncedKey, setSyncedKey] = useState("");
+    if (syncedKey !== syncKey) {
+        setSyncedKey(syncKey);
+        if (open && income) {
+            setActualAmount(
+                toMoneyInput(income.receivedAmount ?? currentForeignAmount(income, store.userCurrency, rates)),
+            );
+            setAddToBalance(true);
+            setError(null);
+            setCardId(findCardById(store.cards, income.cardId)?.id ?? defaultCardId(store.selectedCardId, store.cards));
+            setChoice({ payOff: true, save: "" });
+        }
+    }
 
     const submit = async () => {
         if (!income) return;

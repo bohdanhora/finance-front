@@ -1,26 +1,21 @@
 "use client";
 
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Routes } from "constants/routes";
 import Cookies from "js-cookie";
+import { useHydrated } from "hooks/use-hydrated";
 
 export const PrivateProvider = ({ children }: { children: ReactNode }) => {
-    const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+    const hydrated = useHydrated();
     const router = useRouter();
+    const isAuthenticated = hydrated && Boolean(Cookies.get("accessToken"));
 
     useEffect(() => {
-        const token = Cookies.get("accessToken");
+        if (hydrated && !isAuthenticated) router.push(Routes.LOGIN);
+    }, [hydrated, isAuthenticated, router]);
 
-        if (!token) {
-            router.push(Routes.LOGIN);
-            setIsAuthenticated(false);
-        } else {
-            setIsAuthenticated(true);
-        }
-    }, [router]);
-
-    if (isAuthenticated === null || !isAuthenticated) {
+    if (!isAuthenticated) {
         return null;
     }
 
@@ -28,20 +23,15 @@ export const PrivateProvider = ({ children }: { children: ReactNode }) => {
 };
 
 export const PublicProvider = ({ children }: { children: ReactNode }) => {
-    const [checking, setChecking] = useState(true);
+    const hydrated = useHydrated();
     const router = useRouter();
+    const signedIn = hydrated && Boolean(Cookies.get("accessToken"));
 
     useEffect(() => {
-        const token = Cookies.get("accessToken");
+        if (signedIn) router.replace(Routes.HOME);
+    }, [signedIn, router]);
 
-        if (token) {
-            router.replace(Routes.HOME);
-        } else {
-            setChecking(false);
-        }
-    }, [router]);
-
-    if (checking) return null;
+    if (!hydrated || signedIn) return null;
 
     return <>{children}</>;
 };

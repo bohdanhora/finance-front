@@ -6,7 +6,7 @@ import useBankStore from "store/bank";
 
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 
 import { Button } from "ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "ui/form";
@@ -95,10 +95,10 @@ export const ExpenseDialogComponent = () => {
         form.reset(getEmptyValues());
     };
 
-    const selectedCategory = form.watch("categories");
-    const savingsCurrency = form.watch("savingsCurrency");
-    const savingsRate = form.watch("savingsRate");
-    const value = Number(form.watch("value")) || 0;
+    const selectedCategory = useWatch({ control: form.control, name: "categories" });
+    const savingsCurrency = useWatch({ control: form.control, name: "savingsCurrency" });
+    const savingsRate = useWatch({ control: form.control, name: "savingsRate" });
+    const value = Number(useWatch({ control: form.control, name: "value" })) || 0;
 
     const currentRate = savingsCurrency === userCurrency ? 1 : getExchangeRate(savingsCurrency, userCurrency, rates);
     const currentRateInput = currentRate ? toRateInput(currentRate) : "";

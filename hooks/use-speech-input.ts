@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 type SpeechAlternative = { transcript: string };
 type SpeechResult = { isFinal: boolean; length: number; [index: number]: SpeechAlternative };
@@ -34,6 +34,8 @@ const recognitionClass = (): RecognitionConstructor | null => {
     return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null;
 };
 
+const subscribeNever = () => () => {};
+
 export const joinText = (base: string, addition: string) => {
     const left = base.trimEnd();
     const right = addition.trim();
@@ -42,7 +44,11 @@ export const joinText = (base: string, addition: string) => {
 };
 
 export const useSpeechInput = ({ locale, onText }: { locale: string; onText: (text: string) => void }) => {
-    const [supported, setSupported] = useState(false);
+    const supported = useSyncExternalStore(
+        subscribeNever,
+        () => Boolean(recognitionClass()),
+        () => false,
+    );
     const [listening, setListening] = useState(false);
     const [error, setError] = useState<SpeechError | null>(null);
 
@@ -50,10 +56,12 @@ export const useSpeechInput = ({ locale, onText }: { locale: string; onText: (te
     const stoppedRef = useRef(false);
     const quickEndsRef = useRef(0);
     const onTextRef = useRef(onText);
-    onTextRef.current = onText;
+    const listenRef = useRef<(base: string, restart: boolean) => void>(() => {});
+    useLayoutEffect(() => {
+        onTextRef.current = onText;
+    });
 
     useEffect(() => {
-        setSupported(Boolean(recognitionClass()));
         return () => {
             stoppedRef.current = true;
             recognitionRef.current?.abort();
@@ -125,8 +133,9 @@ export const useSpeechInput = ({ locale, onText }: { locale: string; onText: (te
         [locale],
     );
 
-    const listenRef = useRef(listen);
-    listenRef.current = listen;
+    useLayoutEffect(() => {
+        listenRef.current = listen;
+    });
 
     const start = useCallback(
         (base: string) => {

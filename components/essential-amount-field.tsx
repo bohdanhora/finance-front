@@ -1,6 +1,6 @@
 "use client";
 
-import { UseFormReturn } from "react-hook-form";
+import { UseFormReturn, useWatch } from "react-hook-form";
 import { useTranslations } from "next-intl";
 
 import { EssentialFormValues } from "components/essential-category-field";
@@ -49,8 +49,8 @@ export const EssentialAmountField = ({
     const userCurrency = useStore((state) => state.userCurrency);
     const rates = useExchangeRates("sell");
 
-    const currency = form.watch("currency");
-    const entered = Number(form.watch("amount")) || 0;
+    const currency = useWatch({ control: form.control, name: "currency" });
+    const entered = Number(useWatch({ control: form.control, name: "amount" })) || 0;
     const symbol = getCurrencySymbol(userCurrency);
     const isForeign = currency !== userCurrency;
     const preview = isForeign && entered > 0 ? convertToUserCurrency(entered, currency, userCurrency, rates) : null;

@@ -4,7 +4,7 @@ import * as React from "react";
 import Cookies from "js-cookie";
 import { HelpCircle, Languages, LogOut, MoreHorizontal, Settings2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { Button } from "components/ui/button";
 import {
@@ -17,7 +17,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "components/ui/dropdown-menu";
-import { DEFAULT_LOCALE, LANG_COOKIES_NAME, normalizeLocale } from "constants/index";
+import { LANG_COOKIES_NAME, normalizeLocale } from "constants/index";
 import { TOUR_START_EVENT } from "components/onboarding/tour";
 import { Routes } from "constants/routes";
 
@@ -29,7 +29,7 @@ type NavbarActionsMenuProps = {
 };
 
 export const NavbarActionsMenu = ({ logoutPending, onLogout }: NavbarActionsMenuProps) => {
-    const [language, setLanguage] = React.useState(DEFAULT_LOCALE);
+    const language = useLocale();
     const router = useRouter();
     const t = useTranslations("navbar");
     const tTour = useTranslations("tour");
@@ -37,19 +37,14 @@ export const NavbarActionsMenu = ({ logoutPending, onLogout }: NavbarActionsMenu
     React.useEffect(() => {
         const cookieLocale = Cookies.get(LANG_COOKIES_NAME);
 
-        if (cookieLocale && normalizeLocale(cookieLocale) === cookieLocale) {
-            setLanguage(cookieLocale);
-            return;
-        }
+        if (cookieLocale && normalizeLocale(cookieLocale) === cookieLocale) return;
 
         const locale = normalizeLocale(cookieLocale || navigator.language);
-        setLanguage(locale);
         Cookies.set(LANG_COOKIES_NAME, locale, COOKIE_OPTIONS);
         router.refresh();
     }, [router]);
 
     const changeLanguage = (newLanguage: string) => {
-        setLanguage(newLanguage);
         Cookies.set(LANG_COOKIES_NAME, newLanguage, COOKIE_OPTIONS);
         router.refresh();
     };

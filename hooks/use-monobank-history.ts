@@ -23,18 +23,19 @@ const RETRY_BUFFER_MS = 1000;
 export const useMonobankHistory = (token: string | null, accountId: string | null, enabled: boolean) => {
     const key = token && accountId ? `${token.slice(-6)}:${accountId}` : null;
 
-    const [state, setState] = useState<HistoryState>({ key: null, now: 0, history: EMPTY_MONOBANK_HISTORY });
+    const loadState = (): HistoryState => ({
+        key,
+        now: Math.floor(Date.now() / 1000),
+        history: token && accountId ? readMonobankHistory(token, accountId) : EMPTY_MONOBANK_HISTORY,
+    });
+    const [state, setState] = useState<HistoryState>(loadState);
     const [error, setError] = useState<unknown>(null);
     const [attempt, setAttempt] = useState(0);
 
-    useEffect(() => {
+    if (state.key !== key) {
+        setState(loadState());
         setError(null);
-        setState({
-            key,
-            now: Math.floor(Date.now() / 1000),
-            history: token && accountId ? readMonobankHistory(token, accountId) : EMPTY_MONOBANK_HISTORY,
-        });
-    }, [key, token, accountId]);
+    }
 
     const current = state.key === key ? state.history : EMPTY_MONOBANK_HISTORY;
     const pending = state.key === key ? nextHistoryWindow(current, state.now) : null;

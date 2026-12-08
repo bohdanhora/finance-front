@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { Bar, Line } from "react-chartjs-2";
 import {
     Chart as ChartJS,
@@ -16,7 +16,6 @@ import {
     type TooltipItem,
 } from "chart.js";
 import { useLocale, useTranslations } from "next-intl";
-import { useTheme } from "next-themes";
 
 import { formatCurrency } from "lib/utils";
 import { byMonth, cumulativeNet, type MonthKey } from "lib/statistics";
@@ -57,15 +56,25 @@ const FALLBACK: Palette = {
     ink: "#f2f5f4",
 };
 
-export const usePalette = () => {
-    const { resolvedTheme } = useTheme();
-    const [palette, setPalette] = useState<Palette>(FALLBACK);
+const subscribeToRoot = (onChange: () => void) => {
+    const observer = new MutationObserver(onChange);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style"] });
+    return () => observer.disconnect();
+};
 
-    useEffect(() => {
+export const usePalette = () => {
+    const rootClass = useSyncExternalStore(
+        subscribeToRoot,
+        () => document.documentElement.className,
+        () => null,
+    );
+
+    return useMemo<Palette>(() => {
+        if (rootClass === null) return FALLBACK;
         const style = getComputedStyle(document.documentElement);
         const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
         const dark = document.documentElement.classList.contains("dark");
-        setPalette({
+        return {
             accent: read("--accent", FALLBACK.accent),
             accentWash: read("--accent-wash", FALLBACK.accentWash),
             muted: dark ? "#3a4448" : "#c3ccca",
@@ -73,10 +82,8 @@ export const usePalette = () => {
             tick: read("--ink-faint", FALLBACK.tick),
             paper: read("--surface", FALLBACK.paper),
             ink: read("--ink", FALLBACK.ink),
-        });
-    }, [resolvedTheme]);
-
-    return palette;
+        };
+    }, [rootClass]);
 };
 
 export const Legend = ({ items }: { items: { label: string; color: string }[] }) => (

@@ -27,6 +27,12 @@ const readStoredCurrency = () => {
     }
 };
 
+const writeStoredCurrency = (nextCurrency: CURRENCY) => {
+    try {
+        localStorage.setItem(USER_CURRENCY_STORAGE_KEY, JSON.stringify(nextCurrency));
+    } catch {}
+};
+
 export const ChoooseCurrency = () => {
     const t = useTranslations("dialogs");
     const tNav = useTranslations("navbar");
@@ -38,15 +44,10 @@ export const ChoooseCurrency = () => {
     const initializationAttempted = useRef(false);
     const { mutateAsync: changeCurrencyAsync, isPending } = useChangeCurrency();
 
-    const [currency, setCurrency] = useState<CURRENCY | null>(null);
+    const [storedCurrency, setStoredCurrency] = useState<CURRENCY | null>(readStoredCurrency);
     const [open, setOpen] = useState(false);
-    const [selectionRequired, setSelectionRequired] = useState(false);
-
-    const persistCurrency = useCallback((nextCurrency: CURRENCY) => {
-        try {
-            localStorage.setItem(USER_CURRENCY_STORAGE_KEY, JSON.stringify(nextCurrency));
-        } catch {}
-    }, []);
+    const selectionRequired = !currencyInitialized && storedCurrency === null;
+    const currency = currencyInitialized ? userCurrency : storedCurrency;
 
     const applyUpdatedInfo = useCallback(
         (data: AllTransactionsInfoResponse, fallbackCurrency: CURRENCY) => {
@@ -70,16 +71,16 @@ export const ChoooseCurrency = () => {
                 currencyInitialized: true,
             });
             queryClient.setQueriesData<AllTransactionsInfoResponse>({ queryKey: ["all-info"] }, data);
-            setCurrency(nextCurrency);
-            persistCurrency(nextCurrency);
+            setStoredCurrency(nextCurrency);
+            writeStoredCurrency(nextCurrency);
         },
-        [persistCurrency, queryClient],
+        [queryClient],
     );
 
     const finishSelection = (nextCurrency: CURRENCY) => {
-        setSelectionRequired(false);
+        setStoredCurrency(nextCurrency);
         setOpen(false);
-        persistCurrency(nextCurrency);
+        writeStoredCurrency(nextCurrency);
         window.dispatchEvent(new Event(CURRENCY_CHOSEN_EVENT));
     };
 
@@ -91,7 +92,7 @@ export const ChoooseCurrency = () => {
             return;
         }
 
-        const sourceCurrency = currency ?? (selectionRequired ? undefined : userCurrency);
+        const sourceCurrency = currency ?? undefined;
         const conversionRate = sourceCurrency
             ? convertSavingsCurrency(1, sourceCurrency, nextCurrency, {
                   usdToUah: bank.usd?.rateBuy ?? 0,
@@ -117,22 +118,13 @@ export const ChoooseCurrency = () => {
 
     useEffect(() => {
         if (currencyInitialized) {
-            setSelectionRequired(false);
-            setCurrency(userCurrency);
-            persistCurrency(userCurrency);
+            writeStoredCurrency(userCurrency);
             return;
         }
 
-        const stored = readStoredCurrency();
+        const stored = storedCurrency;
+        if (!stored) return;
 
-        if (!stored) {
-            setSelectionRequired(true);
-            setOpen(true);
-            return;
-        }
-
-        setSelectionRequired(false);
-        setCurrency(stored);
         useStore.setState({ userCurrency: stored });
 
         if (!initializationAttempted.current) {
@@ -144,7 +136,7 @@ export const ChoooseCurrency = () => {
                 .then((result) => applyUpdatedInfo(result.updatedInfo, stored))
                 .catch(() => {});
         }
-    }, [applyUpdatedInfo, changeCurrencyAsync, currencyInitialized, persistCurrency, userCurrency]);
+    }, [applyUpdatedInfo, changeCurrencyAsync, currencyInitialized, storedCurrency, userCurrency]);
 
     useEffect(() => {
         const openSelection = () => setOpen(true);
@@ -155,7 +147,7 @@ export const ChoooseCurrency = () => {
 
     return (
         <Dialog
-            open={open}
+            open={open || selectionRequired}
             onOpenChange={(nextOpen) => {
                 if (!selectionRequired || nextOpen) {
                     setOpen(nextOpen);

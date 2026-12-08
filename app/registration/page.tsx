@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useWatch } from "react-hook-form";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
@@ -42,17 +43,15 @@ const Registration = () => {
     const { resendTimer, codeSent, startTimer } = useResendTimer();
 
     const form = useRegistrationForm(t, otherStore.email);
-    const email = form.watch("email");
+    const email = useWatch({ control: form.control, name: "email" });
 
     const [conflict, setConflict] = useState<Conflict>(null);
     const [code, setCode] = useState("");
 
-    useEffect(() => {
-        if (conflict && email.trim().toLowerCase() !== conflict.email) {
-            setConflict(null);
-            setCode("");
-        }
-    }, [conflict, email]);
+    if (conflict && email.trim().toLowerCase() !== conflict.email) {
+        setConflict(null);
+        setCode("");
+    }
 
     const goHome = () => router.replace(Routes.HOME);
 

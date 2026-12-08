@@ -75,27 +75,25 @@ const SavingsPage = () => {
     const { mutateAsync: deleteGoal, isPending: deletingGoal } = useDeleteSavingsGoal();
     const { mutateAsync: deleteOperation, isPending: deletingOperation } = useDeleteSavingsOperation();
 
-    const [goalDialogOpen, setGoalDialogOpen] = useState(false);
+    const [capture, setCapture] = useState<CapturedProduct | null>(() =>
+        typeof window === "undefined"
+            ? null
+            : parseCapture(new URLSearchParams(window.location.search).get(CAPTURE_PARAM)),
+    );
+    const [goalDialogOpen, setGoalDialogOpen] = useState(() => capture !== null);
     const [operationDialogOpen, setOperationDialogOpen] = useState(false);
     const [editingGoal, setEditingGoal] = useState<SavingsGoal | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
     const [goalDeletionMode, setGoalDeletionMode] = useState<GoalDeletionMode>("delete-only");
     const [purchaseDeductions, setPurchaseDeductions] = useState<PurchaseDeductionDraft[]>([]);
-    const [capture, setCapture] = useState<CapturedProduct | null>(null);
 
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
-        const captured = parseCapture(params.get(CAPTURE_PARAM));
         if (!params.has(CAPTURE_PARAM)) return;
 
         params.delete(CAPTURE_PARAM);
         const rest = params.toString();
         window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
-
-        if (!captured) return;
-        setCapture(captured);
-        setEditingGoal(null);
-        setGoalDialogOpen(true);
     }, []);
 
     const usdToUah = bank.usd?.rateBuy ?? 0;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { MailWarning } from "lucide-react";
 
@@ -23,10 +23,8 @@ const readSnoozed = () => {
 export const EmailVerifyBanner = () => {
     const t = useTranslations("emailVerify");
     const { data: account } = useAccount();
-    const [snoozed, setSnoozed] = useState(true);
+    const [snoozed, setSnoozed] = useState(readSnoozed);
     const [open, setOpen] = useState(false);
-
-    useEffect(() => setSnoozed(readSnoozed()), []);
 
     if (!account || account.emailVerified !== false || snoozed) return null;
 

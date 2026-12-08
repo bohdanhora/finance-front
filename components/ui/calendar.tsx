@@ -103,7 +103,7 @@ function Calendar({
                         : "flex h-8 items-center gap-1 pr-2 pl-3 text-sm capitalize [&>svg]:size-3.5 [&>svg]:text-ink-faint",
                     defaultClassNames.caption_label,
                 ),
-                table: "w-full border-collapse",
+                month_grid: twMerge("w-full border-collapse", defaultClassNames.month_grid),
                 weekdays: twMerge("mt-3 flex pb-1", defaultClassNames.weekdays),
                 weekday: twMerge("label flex-1 select-none text-center", defaultClassNames.weekday),
                 week: twMerge("mt-1.5 flex w-full", defaultClassNames.week),

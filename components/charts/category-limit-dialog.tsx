@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 
 import { Button } from "components/ui/button";
@@ -26,11 +26,14 @@ type Props = {
 
 export const CategoryLimitDialog = ({ category, label, current, currencySymbol, onClose, onSave }: Props) => {
     const t = useTranslations("statistics");
-    const [value, setValue] = useState("");
+    const syncKey = `${category}:${current}`;
+    const [syncedKey, setSyncedKey] = useState(syncKey);
+    const [value, setValue] = useState(current ? String(current) : "");
 
-    useEffect(() => {
+    if (syncedKey !== syncKey) {
+        setSyncedKey(syncKey);
         setValue(current ? String(current) : "");
-    }, [category, current]);
+    }
 
     const amount = Number(value.replace(",", "."));
     const valid = value.trim() !== "" && Number.isFinite(amount) && amount > 0;

@@ -27,6 +27,7 @@ const useStore = create<StoreType>((set) => ({
     percentage: 0,
     userCurrency: CURRENCY.UAH,
     currencyInitialized: false,
+    loadedInfo: null,
 
     defaultEssentialsArray: [],
     essentialsArray: [],
@@ -124,6 +125,7 @@ const useStore = create<StoreType>((set) => ({
             percentage: 0,
             userCurrency: CURRENCY.UAH,
             currencyInitialized: false,
+            loadedInfo: null,
 
             defaultEssentialsArray: [],
             essentialsArray: [],

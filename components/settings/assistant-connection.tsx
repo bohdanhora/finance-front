@@ -201,7 +201,7 @@ export const AssistantConnection = () => {
     const { provider, apiKey, model, models, baseURL, connected, ready } = useAssistantSettings();
 
     const [value, setValue] = useState("");
-    const [url, setUrl] = useState("");
+    const [url, setUrl] = useState(baseURL);
     const [visible, setVisible] = useState(false);
     const [checking, setChecking] = useState(false);
     const [loadingModels, setLoadingModels] = useState(false);
@@ -217,7 +217,11 @@ export const AssistantConnection = () => {
         });
     };
 
-    useEffect(() => setUrl(baseURL), [baseURL]);
+    const [syncedBaseURL, setSyncedBaseURL] = useState(baseURL);
+    if (syncedBaseURL !== baseURL) {
+        setSyncedBaseURL(baseURL);
+        setUrl(baseURL);
+    }
 
     const describeError = (requestError: unknown) => {
         const kind = (requestError as { kind?: AssistantErrorKind })?.kind;

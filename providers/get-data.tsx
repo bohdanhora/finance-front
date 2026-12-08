@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect } from "react";
 import { useAllTransactionInfo } from "api/main";
 import useStore from "store/general";
 import { Loader } from "components/loader";
@@ -12,7 +12,7 @@ import { useConnectionsSync } from "hooks/use-connections-sync";
 
 export const GetDataProvider = ({ children }: { children: ReactNode }) => {
     const router = useRouter();
-    const [dataHydrated, setDataHydrated] = useState(false);
+    const loadedInfo = useStore((state) => state.loadedInfo);
 
     const { data: allTransactionsData, isPending, error } = useAllTransactionInfo();
     useConnectionsSync();
@@ -50,9 +50,11 @@ export const GetDataProvider = ({ children }: { children: ReactNode }) => {
             cards: allTransactionsData.cards || [],
             ...(allTransactionsData.currency ? { userCurrency: allTransactionsData.currency } : {}),
             currencyInitialized: Boolean(allTransactionsData.currency),
+            loadedInfo: allTransactionsData,
         });
-        setDataHydrated(true);
     }, [allTransactionsData]);
+
+    const dataHydrated = Boolean(allTransactionsData) && loadedInfo === allTransactionsData;
 
     if (isPending || (allTransactionsData && !dataHydrated)) {
         return <Loader />;

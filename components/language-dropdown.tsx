@@ -12,33 +12,28 @@ import {
     DropdownMenuTrigger,
 } from "components/ui/dropdown-menu";
 import { useRouter } from "next/navigation";
-import { DEFAULT_LOCALE, LANG_COOKIES_NAME, normalizeLocale } from "constants/index";
-import { useTranslations } from "next-intl";
+import { LANG_COOKIES_NAME, normalizeLocale } from "constants/index";
+import { useLocale, useTranslations } from "next-intl";
 import { LanguagesIcon } from "lucide-react";
 
 const COOKIE_OPTIONS = { path: "/", expires: 365, sameSite: "lax" } as const;
 
 export const LangugaeDropdown = () => {
-    const [language, setLanguage] = React.useState(DEFAULT_LOCALE);
+    const language = useLocale();
     const router = useRouter();
     const t = useTranslations("navbar");
 
     React.useEffect(() => {
         const cookieLocale = Cookies.get(LANG_COOKIES_NAME);
 
-        if (cookieLocale && normalizeLocale(cookieLocale) === cookieLocale) {
-            setLanguage(cookieLocale);
-            return;
-        }
+        if (cookieLocale && normalizeLocale(cookieLocale) === cookieLocale) return;
 
         const locale = normalizeLocale(cookieLocale || navigator.language);
-        setLanguage(locale);
         Cookies.set(LANG_COOKIES_NAME, locale, COOKIE_OPTIONS);
         router.refresh();
     }, [router]);
 
     const changeLanguage = (newLanguage: string) => {
-        setLanguage(newLanguage);
         Cookies.set(LANG_COOKIES_NAME, newLanguage, COOKIE_OPTIONS);
         router.refresh();
     };

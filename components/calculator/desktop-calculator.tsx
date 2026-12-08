@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Check, Copy, Delete, GripHorizontal, History, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { twMerge } from "lib/tw";
+import { useHydrated } from "hooks/use-hydrated";
 
 export const CALCULATOR_TOGGLE_EVENT = "finance:toggle-calculator";
 
@@ -71,15 +72,14 @@ export const DesktopCalculator = () => {
     const panelRef = React.useRef<HTMLDivElement>(null);
     const dragRef = React.useRef<{ pointerId: number; offsetX: number; offsetY: number } | null>(null);
 
-    const [mounted, setMounted] = React.useState(false);
+    const mounted = useHydrated();
     const [open, setOpen] = React.useState(false);
     const [position, setPosition] = React.useState<Position | null>(null);
     const [display, setDisplay] = React.useState("0");
     const [storedValue, setStoredValue] = React.useState<number | null>(null);
     const [operation, setOperation] = React.useState<Operation | null>(null);
     const [waitingForOperand, setWaitingForOperand] = React.useState(false);
-    const [history, setHistory] = React.useState<HistoryEntry[]>([]);
-    const [historyLoaded, setHistoryLoaded] = React.useState(false);
+    const [history, setHistory] = React.useState<HistoryEntry[]>(readSavedHistory);
     const [showHistory, setShowHistory] = React.useState(false);
     const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
     const copiedTimerRef = React.useRef<number | null>(null);
@@ -95,10 +95,6 @@ export const DesktopCalculator = () => {
     }, []);
 
     React.useEffect(() => {
-        setMounted(true);
-        setHistory(readSavedHistory());
-        setHistoryLoaded(true);
-
         const toggle = () => setOpen((current) => !current);
         window.addEventListener(CALCULATOR_TOGGLE_EVENT, toggle);
         return () => window.removeEventListener(CALCULATOR_TOGGLE_EVENT, toggle);
@@ -132,11 +128,10 @@ export const DesktopCalculator = () => {
     }, [clampPosition, open]);
 
     React.useEffect(() => {
-        if (!historyLoaded) return;
         try {
             window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history));
         } catch {}
-    }, [history, historyLoaded]);
+    }, [history]);
 
     React.useEffect(() => {
         if (!open) return;

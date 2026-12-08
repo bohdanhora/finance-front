@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
@@ -44,15 +44,19 @@ export const MonobankConnection = () => {
     const [visible, setVisible] = useState(false);
     const [checking, setChecking] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [profile, setProfile] = useState<MonobankProfileSnapshot | null>(null);
-
-    useEffect(() => {
+    const cachedProfile = () => {
+        const cached = queryClient.getQueryData<MonobankClientInfo>(monobankClientInfoKey(token));
+        return cached ? snapshotOf(cached) : readMonobankProfile();
+    };
+    const [profile, setProfile] = useState<MonobankProfileSnapshot | null>(cachedProfile);
+    const [syncedToken, setSyncedToken] = useState(token);
+    if (syncedToken !== token) {
+        setSyncedToken(token);
         setValue("");
         setVisible(false);
         setError(null);
-        const cached = queryClient.getQueryData<MonobankClientInfo>(monobankClientInfoKey(token));
-        setProfile(cached ? snapshotOf(cached) : readMonobankProfile());
-    }, [queryClient, token]);
+        setProfile(cachedProfile());
+    }
 
     const connect = async () => {
         const candidate = value.trim();

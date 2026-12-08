@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import { toast } from "react-toastify";
 import { v4 as uuidv4 } from "uuid";
@@ -95,18 +95,23 @@ export const SavingsOperationDialog = ({ open, onOpenChange }: Props) => {
         defaultValues: getEmptyValues(userCurrency),
     });
 
+    const [wasOpen, setWasOpen] = useState(open);
+    if (wasOpen !== open) {
+        setWasOpen(open);
+        if (open) setCardId(defaultCardId(store.selectedCardId, store.cards));
+    }
+
     useEffect(() => {
         if (!open) return;
         form.reset(getEmptyValues(userCurrency));
-        setCardId(defaultCardId(useStore.getState().selectedCardId, useStore.getState().cards));
     }, [form, open, userCurrency]);
 
-    const type = form.watch("type");
-    const storage = form.watch("storage");
-    const destinationStorage = form.watch("destinationStorage");
-    const amount = Number(form.watch("amount")) || 0;
-    const currency = form.watch("currency");
-    const affectsMainBalance = form.watch("affectsMainBalance");
+    const type = useWatch({ control: form.control, name: "type" });
+    const storage = useWatch({ control: form.control, name: "storage" });
+    const destinationStorage = useWatch({ control: form.control, name: "destinationStorage" });
+    const amount = Number(useWatch({ control: form.control, name: "amount" })) || 0;
+    const currency = useWatch({ control: form.control, name: "currency" });
+    const affectsMainBalance = useWatch({ control: form.control, name: "affectsMainBalance" });
     const rates = useMemo(() => ({ usdToUah, eurToUah }), [eurToUah, usdToUah]);
     const shouldAffectMainBalance = type !== SavingsOperationType.TRANSFER && affectsMainBalance;
     const convertedBalanceAmount = shouldAffectMainBalance

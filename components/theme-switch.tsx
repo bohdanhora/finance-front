@@ -1,17 +1,15 @@
 "use client";
 
 import { FiSun, FiMoon } from "react-icons/fi";
-import { useState, useEffect } from "react";
 import { useTheme } from "next-themes";
 import { useTranslations } from "next-intl";
 import { Button } from "ui/button";
+import { useHydrated } from "hooks/use-hydrated";
 
 export const ThemeSwitch = () => {
-    const [mounted, setMounted] = useState(false);
+    const mounted = useHydrated();
     const { setTheme, resolvedTheme } = useTheme();
     const t = useTranslations("navbar");
-
-    useEffect(() => setMounted(true), []);
 
     if (!mounted) {
         return <span className="size-9 shrink-0" aria-hidden="true" />;

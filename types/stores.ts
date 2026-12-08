@@ -19,6 +19,7 @@ export type StoreType = {
     percentage: number;
     userCurrency: CURRENCY;
     currencyInitialized: boolean;
+    loadedInfo: unknown;
 
     defaultEssentialsArray: EssentialType[] | [];
     essentialsArray: EssentialType[] | [];
