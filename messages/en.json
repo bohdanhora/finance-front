@@ -297,7 +297,8 @@
         "today": "Today",
         "titleDays": "{title} · {days, plural, one {# day} other {# days}} left",
         "todaySpent": "Spent {spent}",
-        "todayOf": "of {limit}"
+        "todayOf": "of {limit}",
+        "todayCapped": "{amount} on the cards now, credit included"
     },
     "auth": {
         "login": "Sign in",
@@ -832,7 +833,7 @@
         "dailyBudget": "Balance divided by the days left in the month, payments not counted.",
         "remainingAfterEssentials": "Balance plus expected income minus unpaid payments.",
         "dailySpendingAvailable": "The amount left after payments divided by the days left in the month.",
-        "today": "How much you can still spend today. The daily amount is the per day after payments as of this morning, minus today’s spending from any card. Whatever you do not spend carries over to the next days."
+        "today": "How much you can still spend today. The daily amount is the per day after payments as of this morning, but never more than the money on the cards right now plus unused credit limit: income that has not arrived yet cannot be spent. Whatever you do not spend carries over to the next days."
     },
     "report": {
         "title": "Financial report",

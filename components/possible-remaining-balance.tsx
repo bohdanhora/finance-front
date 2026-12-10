@@ -94,11 +94,17 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
     }, [selectedCard?.id, store.cards, store.totalAmount, store.expectedIncomes, store.essentialsArray]);
 
     const today = useMemo(() => {
-        const limit = Math.max(0, monthPlan.remaining + result.spentToday) / monthPlan.daysLeft;
+        const onCards = scope.cards.reduce(
+            (total, card) => total + Math.max(0, card.balance + Math.max(0, card.creditLimit ?? 0)),
+            0,
+        );
+        const planned = Math.max(0, monthPlan.remaining + result.spentToday) / monthPlan.daysLeft;
+        const capped = onCards + result.spentToday < planned;
+        const limit = capped ? onCards + result.spentToday : planned;
         const left = limit - result.spentToday;
         const share = limit > 0 ? Math.min(result.spentToday / limit, 1) : result.spentToday > 0 ? 1 : 0;
-        return { limit, left, share };
-    }, [monthPlan, result.spentToday]);
+        return { limit, left, share, capped, onCards };
+    }, [scope.cards, monthPlan, result.spentToday]);
 
     return (
         <Section
@@ -141,6 +147,11 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                                 <span>{t("todaySpent", { spent: plain(result.spentToday) })}</span>
                                 <span>{t("todayOf", { limit: plain(today.limit) })}</span>
                             </span>
+                            {today.capped && (
+                                <span className="text-warn mt-0.5 block">
+                                    {t("todayCapped", { amount: plain(today.onCards) })}
+                                </span>
+                            )}
                         </>
                     }
                 />
