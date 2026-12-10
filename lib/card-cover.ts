@@ -5,7 +5,7 @@ const MAX_COVER_LENGTH = 380_000;
 
 export type CardCoverError = "notImage" | "tooBig" | "unreadable";
 
-const loadImage = (file: File) =>
+export const loadImage = (file: File) =>
     new Promise<HTMLImageElement>((resolve, reject) => {
         const url = URL.createObjectURL(file);
         const image = new Image();

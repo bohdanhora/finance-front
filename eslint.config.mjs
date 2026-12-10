@@ -20,7 +20,11 @@ export default defineConfig([
         rules: { "@typescript-eslint/no-require-imports": "off" },
     },
     {
-        files: ["components/savings/goal-cover.tsx", "components/savings/link-preview.tsx"],
+        files: [
+            "components/savings/goal-cover.tsx",
+            "components/savings/link-preview.tsx",
+            "components/savings/goal-photo-field.tsx",
+        ],
         rules: { "@next/next/no-img-element": "off" },
     },
 ]);

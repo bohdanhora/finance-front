@@ -727,7 +727,15 @@
         "finalPrice": "Final price",
         "finalPriceHint": "What you actually paid",
         "enterFinalPrice": "Enter what you paid.",
-        "sourcesSum": "Sources add up to {amount}"
+        "sourcesSum": "Sources add up to {amount}",
+        "photo": "Photo",
+        "photoUpload": "Add photo",
+        "photoChange": "Replace",
+        "photoRemove": "Remove photo",
+        "photoHint": "From the gallery, by dragging, or paste a screenshot with Ctrl+V. It is used instead of the shop photo.",
+        "photoNotImage": "This is not an image. Pick a JPG, PNG or WebP.",
+        "photoTooBig": "The image is too large. Pick another one.",
+        "photoUnreadable": "Could not read this image. Pick another one."
     },
     "tour": {
         "title": "Guide",

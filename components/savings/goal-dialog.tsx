@@ -16,6 +16,8 @@ import useBankStore from "store/bank";
 import useStore from "store/general";
 import { SavingsGoal, SavingsGoalPriceResponse } from "types/transactions";
 import { Routes } from "constants/routes";
+import { isGoalPhoto } from "lib/goal-photo";
+import { GoalPhotoField, pastedImage, useGoalPhotoReader } from "./goal-photo-field";
 import { CapturedProduct } from "lib/product-capture";
 import { Button } from "components/ui/button";
 import {
@@ -67,6 +69,7 @@ const getGoalSchema = (messages: ValidationMessages) =>
             }),
         ),
         image: z.string(),
+        photo: z.string(),
         note: z.string().max(1000),
     });
 
@@ -80,6 +83,7 @@ const getEmptyValues = (currency: CURRENCY): GoalFormValues => ({
     targetDate: "",
     links: [{ value: "" }],
     image: "",
+    photo: "",
     note: "",
 });
 
@@ -171,6 +175,8 @@ export const SavingsGoalDialog = ({ open, goal, capture = null, onOpenChange }: 
     };
     const availableImages = [...new Set(previewUrls.map(imageOf).filter((image): image is string => Boolean(image)))];
     const chosenImage = useWatch({ control: form.control, name: "image" });
+    const photo = useWatch({ control: form.control, name: "photo" });
+    const { read: readPhoto } = useGoalPhotoReader((value) => form.setValue("photo", value, { shouldDirty: true }));
     const coverImage = availableImages.includes(chosenImage) ? chosenImage : availableImages[0];
 
     const { dirtyFields } = form.formState;
@@ -261,6 +267,7 @@ export const SavingsGoalDialog = ({ open, goal, capture = null, onOpenChange }: 
                       targetDate: goal.targetDate?.slice(0, 10) ?? "",
                       links: goalLinks(goal).length ? goalLinks(goal).map((value) => ({ value })) : [{ value: "" }],
                       image: goal.image ?? "",
+                      photo: isGoalPhoto(goal.image) ? (goal.image ?? "") : "",
                       note: goal.note ?? "",
                   }
                 : capture
@@ -291,7 +298,11 @@ export const SavingsGoalDialog = ({ open, goal, capture = null, onOpenChange }: 
             targetDate: values.targetDate || undefined,
             url: normalizedLinks[0],
             links: normalizedLinks.length ? normalizedLinks : undefined,
-            image: normalizedLinks.length ? (coverImage ?? goal?.image) : undefined,
+            image:
+                values.photo ||
+                (normalizedLinks.length
+                    ? (coverImage ?? (isGoalPhoto(goal?.image) ? undefined : goal?.image))
+                    : undefined),
             note: values.note.trim() || undefined,
             createdAt: goal?.createdAt ?? new Date().toISOString(),
         };
@@ -311,7 +322,16 @@ export const SavingsGoalDialog = ({ open, goal, capture = null, onOpenChange }: 
         <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogContent>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+                    <form
+                        onSubmit={form.handleSubmit(onSubmit)}
+                        onPaste={(event) => {
+                            const file = pastedImage(event);
+                            if (!file) return;
+                            event.preventDefault();
+                            void readPhoto(file);
+                        }}
+                        className="space-y-5"
+                    >
                         <DialogHeader>
                             <DialogTitle>{goal ? t("editGoal") : t("newGoal")}</DialogTitle>
                             <DialogDescription>{t("goalDialogHint")}</DialogDescription>
@@ -468,14 +488,16 @@ export const SavingsGoalDialog = ({ open, goal, capture = null, onOpenChange }: 
                                                             previewFor(previewUrls[index])?.isFetching &&
                                                             !previewFor(previewUrls[index])?.data,
                                                         )}
-                                                        selectable={availableImages.length > 1}
+                                                        selectable={availableImages.length > 1 || Boolean(photo)}
                                                         selected={
+                                                            !photo &&
                                                             Boolean(coverImage) &&
                                                             imageOf(previewUrls[index]) === coverImage
                                                         }
-                                                        onSelect={() =>
-                                                            form.setValue("image", imageOf(previewUrls[index]) ?? "")
-                                                        }
+                                                        onSelect={() => {
+                                                            form.setValue("photo", "");
+                                                            form.setValue("image", imageOf(previewUrls[index]) ?? "");
+                                                        }}
                                                         onBroken={(image) =>
                                                             setBrokenImages((current) => [...current, image])
                                                         }
@@ -514,6 +536,11 @@ export const SavingsGoalDialog = ({ open, goal, capture = null, onOpenChange }: 
                                 </Button>
                             )}
                         </div>
+
+                        <GoalPhotoField
+                            value={photo}
+                            onChange={(value) => form.setValue("photo", value, { shouldDirty: true })}
+                        />
 
                         <FormField
                             control={form.control}
