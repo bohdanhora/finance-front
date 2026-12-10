@@ -78,7 +78,7 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
         />
     );
     const { cycle } = result;
-    const plain = (value: number) => `${formatCurrency(value)} ${userSymbol}`;
+    const plain = (value: number) => `${formatCurrency(value)}\u00a0${userSymbol}`;
 
     const monthPlan = useMemo(() => {
         const baseAmount = balanceForFilter(selectedCard?.id ?? ALL_CARDS, store.cards, store.totalAmount);
@@ -119,7 +119,7 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                 symbol={userSymbol}
                 onOpen={() => setReviewOpen(true)}
             />
-            <StatGrid anchor="budget">
+            <StatGrid anchor="budget" className="grid-cols-1 sm:grid-cols-2">
                 <StatCard
                     tone={today.left < 0 ? "signal" : undefined}
                     label={t("today")}
