@@ -1,7 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { ArrowDownRight, ArrowUpRight, Loader2, Tag } from "lucide-react";
+import Link from "next/link";
+import { ArrowDownRight, ArrowUpRight, Loader2, ShieldAlert, Tag } from "lucide-react";
+import { Routes } from "constants/routes";
 import { twMerge } from "lib/tw";
 
 import { useSavingsGoalPrice } from "api/main";
@@ -27,6 +29,23 @@ export const SavingsPriceNote = ({ goal, url, rates, className }: Props) => {
             <p className={twMerge("text-ink-faint mt-1.5 flex items-center gap-1.5 text-xs", className)}>
                 <Loader2 className="size-3 animate-spin" />
                 {t("priceChecking")}
+            </p>
+        );
+    }
+
+    if (data && data.price === null && (data.blocked || (!data.title && !data.image))) {
+        return (
+            <p className={twMerge("text-ink-muted mt-1.5 flex items-start gap-1.5 text-xs", className)}>
+                <ShieldAlert className="text-signal mt-0.5 size-3.5 shrink-0" />
+                <span>
+                    {t("linkBlocked")}{" "}
+                    <Link
+                        href={`${Routes.SETTINGS}#shop-button`}
+                        className="text-accent underline-offset-2 hover:underline"
+                    >
+                        {t("linkBlockedAction")}
+                    </Link>
+                </span>
             </p>
         );
     }

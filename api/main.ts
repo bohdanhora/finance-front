@@ -39,6 +39,7 @@ import {
     StreakVisitPayload,
     StreakVisitResponse,
     SavingsGoalPriceResponse,
+    ClosedGoalsResponse,
     ExpectedIncomePayload,
     ExpectedIncomeListResponse,
     ExpectedIncomeReceivedPayload,
@@ -375,6 +376,30 @@ export const useDeleteSavingsGoal = () =>
     useMutation({
         mutationKey: ["savings-goal", "delete"],
         mutationFn: deleteSavingsGoal,
+        onError: showAxiosError,
+    });
+
+const deleteClosedGoal = async (id: string): Promise<ClosedGoalsResponse> => {
+    const res = await transactionsAxios.delete(`savings/closed-goals/${encodeURIComponent(id)}`);
+    return res.data;
+};
+
+export const useDeleteClosedGoal = () =>
+    useMutation({
+        mutationKey: ["closed-goal", "delete"],
+        mutationFn: deleteClosedGoal,
+        onError: showAxiosError,
+    });
+
+const restoreClosedGoal = async (id: string): Promise<ClosedGoalsResponse> => {
+    const res = await transactionsAxios.post(`savings/closed-goals/${encodeURIComponent(id)}/restore`);
+    return res.data;
+};
+
+export const useRestoreClosedGoal = () =>
+    useMutation({
+        mutationKey: ["closed-goal", "restore"],
+        mutationFn: restoreClosedGoal,
         onError: showAxiosError,
     });
 

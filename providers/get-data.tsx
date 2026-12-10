@@ -46,6 +46,7 @@ export const GetDataProvider = ({ children }: { children: ReactNode }) => {
             transactions: allTransactionsData.transactions || [],
             savingsGoals: allTransactionsData.savingsGoals || [],
             savingsOperations: allTransactionsData.savingsOperations || [],
+            closedGoals: allTransactionsData.closedGoals || [],
             streak: allTransactionsData.streak || null,
             cards: allTransactionsData.cards || [],
             ...(allTransactionsData.currency ? { userCurrency: allTransactionsData.currency } : {}),

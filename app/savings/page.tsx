@@ -39,7 +39,8 @@ import { GetDataProvider } from "providers/get-data";
 import { PrivateProvider } from "providers/auth";
 import useBankStore from "store/bank";
 import useStore from "store/general";
-import { SavingsGoal, SavingsOperationType, SavingsStorage } from "types/transactions";
+import { ClosedGoals } from "components/savings/closed-goals";
+import { PurchasePaymentSource, SavingsGoal, SavingsOperationType, SavingsStorage } from "types/transactions";
 
 type DeleteTarget =
     | {
@@ -61,12 +62,15 @@ type GoalDeletionMode = "delete-only" | "purchased";
 
 type PurchaseDeductionDraft = {
     id: string;
-    storage: SavingsStorage;
+    storage: PurchasePaymentSource;
     currency: CURRENCY;
     amount: string;
 };
 
 const SAVINGS_CURRENCIES = [CURRENCY.UAH, CURRENCY.USD, CURRENCY.EUR] as const;
+
+const isSavingsSource = (source: PurchasePaymentSource): source is SavingsStorage =>
+    source === SavingsStorage.CARD || source === SavingsStorage.CASH;
 
 const SavingsPage = () => {
     const t = useTranslations("savings");
@@ -86,6 +90,9 @@ const SavingsPage = () => {
     const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
     const [goalDeletionMode, setGoalDeletionMode] = useState<GoalDeletionMode>("delete-only");
     const [purchaseDeductions, setPurchaseDeductions] = useState<PurchaseDeductionDraft[]>([]);
+    const [finalPrice, setFinalPrice] = useState("");
+    const [finalCurrency, setFinalCurrency] = useState<CURRENCY>(CURRENCY.UAH);
+    const [deductionsEdited, setDeductionsEdited] = useState(false);
 
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
@@ -221,9 +228,12 @@ const SavingsPage = () => {
                 id: crypto.randomUUID(),
                 storage: preferredStorage,
                 currency: goal.currency,
-                amount: toMoneyInput(goal.targetAmount),
+                amount: "",
             },
         ]);
+        setFinalPrice("");
+        setFinalCurrency(goal.currency);
+        setDeductionsEdited(false);
         setDeleteTarget({
             kind: "goal",
             id: goal.id,
@@ -240,7 +250,9 @@ const SavingsPage = () => {
     };
 
     const getPurchaseBalance = (deduction: Pick<PurchaseDeductionDraft, "storage" | "currency">) =>
-        nativeSummary[deduction.storage === SavingsStorage.CARD ? "card" : "cash"][deduction.currency];
+        isSavingsSource(deduction.storage)
+            ? nativeSummary[deduction.storage === SavingsStorage.CARD ? "card" : "cash"][deduction.currency]
+            : Infinity;
     const getDeductionTotal = (deduction: PurchaseDeductionDraft) =>
         purchaseDeductions
             .filter((item) => item.storage === deduction.storage && item.currency === deduction.currency)
@@ -253,11 +265,26 @@ const SavingsPage = () => {
         const amount = Number(deduction.amount);
         return !Number.isFinite(amount) || amount <= 0;
     };
+    const finalPriceValue = Number(finalPrice);
+    const finalPriceInvalid = !Number.isFinite(finalPriceValue) || finalPriceValue <= 0;
     const invalidPurchase =
         goalDeletionMode === "purchased" &&
-        (purchaseDeductions.length === 0 || purchaseDeductions.some(isDeductionInvalid));
+        (finalPriceInvalid || purchaseDeductions.length === 0 || purchaseDeductions.some(isDeductionInvalid));
+    const sourcesTotal = purchaseDeductions.reduce((total, item) => total + (Number(item.amount) || 0), 0);
+    const sourcesMismatch =
+        !finalPriceInvalid &&
+        purchaseDeductions.every((item) => item.currency === finalCurrency) &&
+        Math.abs(sourcesTotal - finalPriceValue) >= 0.01;
+
+    const updateFinalPrice = (price: string, currency: CURRENCY) => {
+        setFinalPrice(price);
+        setFinalCurrency(currency);
+        if (deductionsEdited || purchaseDeductions.length !== 1) return;
+        setPurchaseDeductions((current) => current.map((item) => ({ ...item, amount: price, currency })));
+    };
 
     const updateDeduction = (id: string, update: Partial<PurchaseDeductionDraft>) => {
+        setDeductionsEdited(true);
         setPurchaseDeductions((current) =>
             current.map((deduction) => (deduction.id === id ? { ...deduction, ...update } : deduction)),
         );
@@ -290,6 +317,7 @@ const SavingsPage = () => {
         if (!deleteTarget) return;
 
         try {
+            const fromSavings = purchaseDeductions.some((deduction) => isSavingsSource(deduction.storage));
             const response =
                 deleteTarget.kind === "goal"
                     ? await deleteGoal({
@@ -303,6 +331,8 @@ const SavingsPage = () => {
                                             currency: deduction.currency,
                                             amount: Number(deduction.amount),
                                         })),
+                                        finalPrice: finalPriceValue,
+                                        finalCurrency,
                                         date: new Date().toISOString(),
                                     }
                                   : { purchasedWithSavings: false },
@@ -310,11 +340,13 @@ const SavingsPage = () => {
                     : await deleteOperation(deleteTarget.id);
             store.setSavingsGoals(response.updatedGoals);
             store.setSavingsOperations(response.updatedOperations);
+            if ("updatedClosedGoals" in response && response.updatedClosedGoals)
+                store.setClosedGoals(response.updatedClosedGoals);
             if (response.updatedTransactions) store.setTransactions(response.updatedTransactions);
             store.applyServerUpdate(response);
             toast.success(
                 deleteTarget.kind === "goal" && goalDeletionMode === "purchased"
-                    ? t("goalPurchased")
+                    ? t(fromSavings ? "goalPurchased" : "goalPurchasedOutside")
                     : deleteTarget.kind === "goal"
                       ? t("goalDeleted")
                       : t("operationDeleted"),
@@ -409,6 +441,12 @@ const SavingsPage = () => {
                             />
                         )}
                     </Section>
+
+                    {store.closedGoals.length > 0 && (
+                        <Section title={t("closedGoals")} description={t("closedGoalsHint")}>
+                            <ClosedGoals closedGoals={store.closedGoals} />
+                        </Section>
+                    )}
 
                     <Section title={t("recentActivity")}>
                         {recentOperations.length === 0 ? (
@@ -552,6 +590,53 @@ const SavingsPage = () => {
 
                                 {goalDeletionMode === "purchased" && (
                                     <div className="border-rule space-y-3 border p-3.5 rounded-xl">
+                                        <div className="grid items-end gap-2 sm:grid-cols-4">
+                                            <div className="space-y-1.5 sm:col-span-2">
+                                                <Label htmlFor="goal-final-price">{t("finalPrice")}</Label>
+                                                <Input
+                                                    id="goal-final-price"
+                                                    inputMode="decimal"
+                                                    autoFocus
+                                                    value={finalPrice}
+                                                    placeholder={toMoneyInput(deleteTarget.targetAmount)}
+                                                    aria-invalid={finalPriceInvalid && finalPrice !== ""}
+                                                    onChange={(event) => {
+                                                        const value = event.target.value.replace(",", ".");
+                                                        if (value === "" || /^(0|[1-9]\d*)(\.\d{0,2})?$/.test(value)) {
+                                                            updateFinalPrice(value, finalCurrency);
+                                                        }
+                                                    }}
+                                                />
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label>{t("purchaseCurrency")}</Label>
+                                                <Select
+                                                    value={finalCurrency}
+                                                    onValueChange={(value: CURRENCY) =>
+                                                        updateFinalPrice(finalPrice, value)
+                                                    }
+                                                >
+                                                    <SelectTrigger className="w-full uppercase">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {SAVINGS_CURRENCIES.map((currency) => (
+                                                            <SelectItem key={currency} value={currency}>
+                                                                {currency.toUpperCase()}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        </div>
+                                        <p
+                                            className={twMerge(
+                                                "-mt-1 text-xs",
+                                                finalPriceInvalid ? "text-signal" : "text-ink-faint",
+                                            )}
+                                        >
+                                            {finalPriceInvalid ? t("enterFinalPrice") : t("finalPriceHint")}
+                                        </p>
                                         <div className="flex flex-wrap items-start justify-between gap-3">
                                             <div>
                                                 <p className="text-sm font-semibold">{t("purchaseBreakdown")}</p>
@@ -591,7 +676,7 @@ const SavingsPage = () => {
                                                                 <Label>{t("purchaseSource")}</Label>
                                                                 <Select
                                                                     value={deduction.storage}
-                                                                    onValueChange={(value: SavingsStorage) =>
+                                                                    onValueChange={(value: PurchasePaymentSource) =>
                                                                         updateDeduction(deduction.id, {
                                                                             storage: value,
                                                                         })
@@ -606,6 +691,12 @@ const SavingsPage = () => {
                                                                         </SelectItem>
                                                                         <SelectItem value={SavingsStorage.CASH}>
                                                                             {t("cash")}
+                                                                        </SelectItem>
+                                                                        <SelectItem value="credit">
+                                                                            {t("sourceCredit")}
+                                                                        </SelectItem>
+                                                                        <SelectItem value="other">
+                                                                            {t("sourceOther")}
                                                                         </SelectItem>
                                                                     </SelectContent>
                                                                 </Select>
@@ -684,19 +775,21 @@ const SavingsPage = () => {
                                                         >
                                                             {hasInvalidDeductionAmount(deduction)
                                                                 ? t("enterPurchaseAmount")
-                                                                : deductionInvalid
-                                                                  ? t("notEnoughForPurchase", {
-                                                                        amount: nativeMoney(
-                                                                            available,
-                                                                            deduction.currency,
-                                                                        ),
-                                                                    })
-                                                                  : t("availableForPurchase", {
-                                                                        amount: nativeMoney(
-                                                                            available,
-                                                                            deduction.currency,
-                                                                        ),
-                                                                    })}
+                                                                : !isSavingsSource(deduction.storage)
+                                                                  ? t("outsideSavingsHint")
+                                                                  : deductionInvalid
+                                                                    ? t("notEnoughForPurchase", {
+                                                                          amount: nativeMoney(
+                                                                              available,
+                                                                              deduction.currency,
+                                                                          ),
+                                                                      })
+                                                                    : t("availableForPurchase", {
+                                                                          amount: nativeMoney(
+                                                                              available,
+                                                                              deduction.currency,
+                                                                          ),
+                                                                      })}
                                                         </p>
                                                         <span className="sr-only">
                                                             {t("purchaseSourceNumber", { number: index + 1 })}
@@ -705,6 +798,11 @@ const SavingsPage = () => {
                                                 );
                                             })}
                                         </div>
+                                        {sourcesMismatch && (
+                                            <p className="text-ink-faint text-xs">
+                                                {t("sourcesSum", { amount: nativeMoney(sourcesTotal, finalCurrency) })}
+                                            </p>
+                                        )}
                                     </div>
                                 )}
                             </div>

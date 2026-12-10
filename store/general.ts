@@ -37,6 +37,7 @@ const useStore = create<StoreType>((set) => ({
     transactions: [],
     savingsGoals: [],
     savingsOperations: [],
+    closedGoals: [],
     streak: null,
     cards: [],
     selectedCardId: readSelectedCard(),
@@ -98,6 +99,10 @@ const useStore = create<StoreType>((set) => ({
         set(() => ({
             savingsOperations,
         })),
+    setClosedGoals: (closedGoals) =>
+        set(() => ({
+            closedGoals,
+        })),
     setStreak: (streak) =>
         set(() => ({
             streak,
@@ -135,6 +140,7 @@ const useStore = create<StoreType>((set) => ({
             transactions: [],
             savingsGoals: [],
             savingsOperations: [],
+            closedGoals: [],
             streak: null,
             cards: [],
         })),

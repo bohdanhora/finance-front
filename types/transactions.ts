@@ -31,6 +31,7 @@ export type SavingsGoalPriceResponse = {
     currency?: string;
     title?: string;
     image?: string;
+    blocked?: boolean;
     checkedAt: string;
 };
 
@@ -52,13 +53,39 @@ export type SavingsGoalPayload = {
     item: SavingsGoal;
 };
 
+export type PurchasePaymentSource = SavingsStorage | "credit" | "other";
+
+export type ClosedGoalPayment = {
+    source: PurchasePaymentSource;
+    currency: CURRENCY;
+    amount: number;
+};
+
+export type ClosedGoal = {
+    id: string;
+    status: "bought" | "deleted";
+    goal: SavingsGoal;
+    date: string;
+    finalPrice?: number;
+    finalCurrency?: CURRENCY;
+    payments: ClosedGoalPayment[];
+};
+
+export type ClosedGoalsResponse = {
+    message: string;
+    updatedClosedGoals: ClosedGoal[];
+    updatedGoals?: SavingsGoal[];
+};
+
 export type DeleteSavingsGoalPayload = {
     purchasedWithSavings: boolean;
     deductions?: Array<{
-        storage: SavingsStorage;
+        storage: PurchasePaymentSource;
         currency: CURRENCY;
         amount: number;
     }>;
+    finalPrice?: number;
+    finalCurrency?: CURRENCY;
     date?: string;
 };
 
@@ -129,6 +156,7 @@ export type SavingsMutationResponse = {
     message: string;
     updatedGoals: SavingsGoal[];
     updatedOperations: SavingsOperation[];
+    updatedClosedGoals?: ClosedGoal[];
     updatedTransactions?: TransactionType[];
     updatedTotals?: TransactionTotals;
     updatedCards?: Card[];
@@ -370,6 +398,7 @@ export type AllTransactionsInfoResponse = {
     transactions: TransactionType[] | [];
     savingsGoals: SavingsGoal[] | [];
     savingsOperations: SavingsOperation[] | [];
+    closedGoals?: ClosedGoal[];
     streak?: StreakRecord;
     cards?: Card[];
 };

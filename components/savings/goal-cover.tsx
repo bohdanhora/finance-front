@@ -10,10 +10,11 @@ type Props = {
     image?: string;
     alt: string;
     className?: string;
+    imageClassName?: string;
     fallback?: ReactNode;
 };
 
-export const SavingsGoalCover = ({ links, image: chosen, alt, className, fallback = null }: Props) => {
+export const SavingsGoalCover = ({ links, image: chosen, alt, className, imageClassName, fallback = null }: Props) => {
     const queries = useSavingsGoalPrices(links);
     const [broken, setBroken] = useState<string[]>([]);
 
@@ -36,7 +37,7 @@ export const SavingsGoalCover = ({ links, image: chosen, alt, className, fallbac
                         referrerPolicy="no-referrer"
                         className="absolute inset-0 size-full scale-125 object-cover opacity-40 blur-2xl"
                     />
-                    <div className="relative flex size-full items-center justify-center p-4">
+                    <div className={twMerge("relative flex size-full items-center justify-center p-4", imageClassName)}>
                         <img
                             key={image}
                             src={image}

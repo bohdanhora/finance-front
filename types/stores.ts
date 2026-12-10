@@ -2,6 +2,7 @@ import { CURRENCY } from "constants/index";
 import { MonobankCurrency } from "./auth";
 import {
     Card,
+    ClosedGoal,
     EssentialType,
     ExpectedIncome,
     MonthSnapshot,
@@ -29,6 +30,7 @@ export type StoreType = {
     transactions: TransactionType[] | [];
     savingsGoals: SavingsGoal[] | [];
     savingsOperations: SavingsOperation[] | [];
+    closedGoals: ClosedGoal[];
     streak: StreakRecord | null;
     cards: Card[];
     selectedCardId: string;
@@ -48,6 +50,7 @@ export type StoreType = {
     setTransactions: (transactions: TransactionType[] | []) => void;
     setSavingsGoals: (savingsGoals: SavingsGoal[] | []) => void;
     setSavingsOperations: (savingsOperations: SavingsOperation[] | []) => void;
+    setClosedGoals: (closedGoals: ClosedGoal[]) => void;
     setStreak: (streak: StreakRecord | null) => void;
     setCards: (cards: Card[]) => void;
     setSelectedCardId: (selectedCardId: string) => void;
