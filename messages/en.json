@@ -264,7 +264,6 @@
         "income": "Income"
     },
     "possible": {
-        "daysLeft": "Days left",
         "thisMonth": "This month",
         "nextMonth": "Next month",
         "essentialsProgress": "Payments: {paid} of {total} paid",
@@ -290,7 +289,15 @@
         "showPaid": "Show paid ({count})",
         "hidePaid": "Hide paid",
         "showPlanned": "{count} more",
-        "hidePlanned": "Show less"
+        "hidePlanned": "Show less",
+        "dailyBudget": "Per day before payments",
+        "remainingAfterEssentials": "Left after payments",
+        "dailySpendingAvailable": "Per day after payments",
+        "includesExpected": "Includes {amount} of expected income",
+        "today": "Today",
+        "todayLeft": "{left} left of {limit}",
+        "todayOver": "Over by {amount}",
+        "titleDays": "{title} · {days, plural, one {# day} other {# days}} left"
     },
     "auth": {
         "login": "Sign in",
@@ -772,7 +779,7 @@
             },
             "budget": {
                 "title": "Safe to spend",
-                "body": "What you can spend until the next salary, with unpaid payments already held back. The bar and the chart below show whether the money lasts until payday."
+                "body": "What you can spend until the next salary, with unpaid payments and savings already held back. The bar below shows whether you spend faster than planned."
             },
             "history": {
                 "title": "Transactions",
@@ -822,7 +829,10 @@
         }
     },
     "hints": {
-        "daysLeft": "Days until the end of the current month."
+        "dailyBudget": "Balance divided by the days left in the month, payments not counted.",
+        "remainingAfterEssentials": "Balance plus expected income minus unpaid payments.",
+        "dailySpendingAvailable": "The amount left after payments divided by the days left in the month.",
+        "today": "How much you can still spend today. The daily amount is the per day after payments as of this morning, minus today’s spending from any card. Whatever you do not spend carries over to the next days."
     },
     "report": {
         "title": "Financial report",
@@ -1570,18 +1580,9 @@
         "petHint": "Tap or stroke your companion to make their day"
     },
     "payCycle": {
-        "untilPayday": "Days to payday",
-        "paydayOn": "Payday {date}",
-        "monthEnd": "Until the end of the month",
         "available": "Safe to spend",
         "perDay": "Per day",
-        "leftToday": "Left for today",
-        "spentToday": "Spent today {amount}",
         "short": "Not enough until payday",
-        "hintUntilPayday": "Counted to the biggest recurring expected income. Without one, to the end of the month.",
-        "hintAvailable": "Only money already on the cards, minus payments due before payday. Income is not counted until you mark it received, and payments covered by that income wait for it too. Credit card debt is not subtracted, and the unused credit limit is shown separately as borrowed money.",
-        "hintPerDay": "\"Safe to spend\" divided by the days until payday. The credit line shows the ceiling if you also spend the credit limit.",
-        "hintLeftToday": "Today's share minus what you already spent today from any card. Whatever you do not spend moves to the next days.",
         "debtNoteNoPayday": "Credit card debt of {amount} is not taken out here: it gets repaid from the next income.",
         "afterTitle": "After payday {date}",
         "salary": "Salary {date}",
@@ -1590,10 +1591,7 @@
         "afterNote": "That is if you spend nothing more before payday. Every spend, from your own card or a credit card, lowers this amount. With typical spending ({pace} a day) about {left} will be left.",
         "hintAfter": "What you can spend until payday, plus the salary itself, minus the whole credit card debt. This is what you start the next cycle with.",
         "cardTitle": "This month · {card}",
-        "cardNote": "Only this card: its own money and credit limit, incomes set to land on it and the payments those incomes cover. Incomes without a card and payments without a source count only under all cards.",
-        "creditTag": "credit",
-        "withCredit": "with limit {amount}",
-        "expected": "Expected {amount} by {date}, not counted until received"
+        "cardNote": "Only this card: its own money and credit limit, incomes set to land on it and the payments those incomes cover. Incomes without a card and payments without a source count only under all cards."
     },
     "health": {
         "title": "Financial health",

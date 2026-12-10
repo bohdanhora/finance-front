@@ -4,7 +4,9 @@ import useStore from "store/general";
 import { useMemo, useState } from "react";
 import { formatCurrency, formatSignedCurrency } from "lib/utils";
 import { ALL_SCOPE, safeToSpend, scopeBudget } from "lib/pay-cycle";
-import { findCardById, resolveCardFilter } from "lib/cards";
+import { ALL_CARDS, balanceForFilter, findCardById, resolveCardFilter } from "lib/cards";
+import { projectRemaining, summarizeExpectedIncomes } from "lib/month-plan";
+import dayjs from "dayjs";
 import { useTranslations } from "next-intl";
 import { getCurrencySymbol } from "lib/currency";
 import { EssentialSpends } from "./dialogs/essential-spends";
@@ -18,12 +20,14 @@ import { PayCyclePanel } from "./pay-cycle-panel";
 import { CategoryLimits } from "./health/category-limits";
 import { CycleReview, CycleReviewBanner } from "./health/cycle-review";
 import { Button } from "ui/button";
+import { twMerge } from "lib/tw";
 import { TransactionType } from "types/transactions";
 import { useCardName } from "./cards/card-face";
 
 export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
     const t = useTranslations("possible");
     const tCycle = useTranslations("payCycle");
+    const tHints = useTranslations("hints");
     const tSections = useTranslations("sections");
     const tHealth = useTranslations("health");
     const store = useStore();
@@ -75,26 +79,33 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
     );
     const { cycle } = result;
     const plain = (value: number) => `${formatCurrency(value)} ${userSymbol}`;
-    const creditLine = (amount: number) =>
-        result.creditLeft > 0 ? (
-            <span className="text-warn flex items-center gap-1.5">
-                <span className="bg-warn-wash rounded px-1 uppercase">{tCycle("creditTag")}</span>
-                <span className="min-w-0 truncate">{tCycle("withCredit", { amount: plain(amount) })}</span>
-            </span>
-        ) : null;
-    const expectedLine =
-        result.expected > 0 || result.lateTotal > 0 ? (
-            <span className="block">
-                {tCycle("expected", {
-                    amount: `${result.expected > 0 ? "+" : ""}${formatSignedCurrency(result.expected)} ${userSymbol}`,
-                    date: cycle.end.format("DD.MM"),
-                })}
-            </span>
-        ) : null;
+
+    const monthPlan = useMemo(() => {
+        const baseAmount = balanceForFilter(selectedCard?.id ?? ALL_CARDS, store.cards, store.totalAmount);
+        const remaining = projectRemaining(baseAmount, store.expectedIncomes, store.essentialsArray);
+        const daysLeft = dayjs().daysInMonth() - dayjs().date() + 1;
+        return {
+            daysLeft,
+            remaining,
+            dailyBudget: baseAmount / daysLeft,
+            dailyAfterEssentials: remaining / daysLeft,
+            pendingIncome: summarizeExpectedIncomes(store.expectedIncomes).pending,
+        };
+    }, [selectedCard?.id, store.cards, store.totalAmount, store.expectedIncomes, store.essentialsArray]);
+
+    const today = useMemo(() => {
+        const limit = Math.max(0, monthPlan.remaining + result.spentToday) / monthPlan.daysLeft;
+        const left = limit - result.spentToday;
+        const share = limit > 0 ? Math.min(result.spentToday / limit, 1) : result.spentToday > 0 ? 1 : 0;
+        return { limit, left, share };
+    }, [monthPlan, result.spentToday]);
 
     return (
         <Section
-            title={selectedCard ? tCycle("cardTitle", { card: cardName(selectedCard) }) : t("thisMonth")}
+            title={t("titleDays", {
+                title: selectedCard ? tCycle("cardTitle", { card: cardName(selectedCard) }) : t("thisMonth"),
+                days: monthPlan.daysLeft,
+            })}
             description={selectedCard ? tCycle("cardNote") : tSections("thisMonthNote")}
             actions={
                 <Button variant="outline" size="sm" onClick={() => setReviewOpen(true)}>
@@ -110,45 +121,56 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
             />
             <StatGrid anchor="budget">
                 <StatCard
-                    label={cycle.anchored ? tCycle("untilPayday") : t("daysLeft")}
-                    hint={tCycle("hintUntilPayday")}
-                    value={String(cycle.daysLeft)}
+                    tone={today.left < 0 ? "signal" : undefined}
+                    label={t("today")}
+                    hint={tHints("today")}
+                    value={money(today.left)}
+                    amount={today.left}
                     secondary={
-                        cycle.anchored ? tCycle("paydayOn", { date: cycle.end.format("DD.MM") }) : tCycle("monthEnd")
+                        <>
+                            <span className="bg-wash mt-1 block h-1.5 overflow-hidden rounded-full">
+                                <span
+                                    className={twMerge(
+                                        "block h-full rounded-full",
+                                        today.left < 0 ? "bg-signal" : "bg-accent",
+                                    )}
+                                    style={{ width: `${today.share * 100}%` }}
+                                />
+                            </span>
+                            <span className={twMerge("mt-1.5 block", today.left < 0 && "text-signal")}>
+                                {today.left < 0
+                                    ? t("todayOver", { amount: plain(-today.left) })
+                                    : t("todayLeft", { left: plain(today.left), limit: plain(today.limit) })}
+                            </span>
+                        </>
                     }
                 />
                 <StatCard
-                    tone={result.short ? "signal" : "accent"}
-                    className="bg-surface"
-                    label={tCycle("available")}
-                    hint={tCycle("hintAvailable")}
-                    value={money(result.available)}
-                    amount={result.available}
+                    label={t("dailyBudget")}
+                    hint={tHints("dailyBudget")}
+                    value={money(monthPlan.dailyBudget)}
+                    amount={monthPlan.dailyBudget}
+                />
+                <StatCard
+                    label={t("remainingAfterEssentials")}
+                    hint={tHints("remainingAfterEssentials")}
+                    value={money(monthPlan.remaining)}
+                    amount={monthPlan.remaining}
                     secondary={
-                        result.short || result.creditLeft > 0 || expectedLine ? (
-                            <>
-                                {result.short && <span className="text-signal block">{tCycle("short")}</span>}
-                                {creditLine(result.withCredit)}
-                                {expectedLine}
-                            </>
+                        monthPlan.pendingIncome > 0 ? (
+                            <span className="text-good block">
+                                {t("includesExpected", { amount: plain(monthPlan.pendingIncome) })}
+                            </span>
                         ) : undefined
                     }
                 />
                 <StatCard
-                    label={tCycle("perDay")}
-                    hint={tCycle("hintPerDay")}
-                    value={money(result.perDay)}
-                    amount={result.perDay}
-                    secondary={creditLine(result.perDayWithCredit) ?? undefined}
-                />
-                <StatCard
-                    label={tCycle("leftToday")}
-                    hint={tCycle("hintLeftToday")}
-                    value={money(result.leftToday)}
-                    amount={result.leftToday}
-                    secondary={tCycle("spentToday", {
-                        amount: `${formatCurrency(result.spentToday)} ${userSymbol}`,
-                    })}
+                    tone="accent"
+                    className="bg-surface"
+                    label={t("dailySpendingAvailable")}
+                    hint={tHints("dailySpendingAvailable")}
+                    value={money(monthPlan.dailyAfterEssentials)}
+                    amount={monthPlan.dailyAfterEssentials}
                 />
             </StatGrid>
 
