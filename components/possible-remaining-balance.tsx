@@ -137,10 +137,9 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                                     style={{ width: `${today.share * 100}%` }}
                                 />
                             </span>
-                            <span className={twMerge("mt-1.5 block", today.left < 0 && "text-signal")}>
-                                {today.left < 0
-                                    ? t("todayOver", { amount: plain(-today.left) })
-                                    : t("todayLeft", { left: plain(today.left), limit: plain(today.limit) })}
+                            <span className={twMerge("mt-1.5 flex flex-wrap gap-x-1", today.left < 0 && "text-signal")}>
+                                <span>{t("todaySpent", { spent: plain(result.spentToday) })}</span>
+                                <span>{t("todayOf", { limit: plain(today.limit) })}</span>
                             </span>
                         </>
                     }

@@ -295,9 +295,9 @@
         "dailySpendingAvailable": "Per day after payments",
         "includesExpected": "Includes {amount} of expected income",
         "today": "Today",
-        "todayLeft": "{left} left of {limit}",
-        "todayOver": "Over by {amount}",
-        "titleDays": "{title} · {days, plural, one {# day} other {# days}} left"
+        "titleDays": "{title} · {days, plural, one {# day} other {# days}} left",
+        "todaySpent": "Spent {spent}",
+        "todayOf": "of {limit}"
     },
     "auth": {
         "login": "Sign in",

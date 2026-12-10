@@ -295,9 +295,9 @@
         "dailySpendingAvailable": "На день після платежів",
         "includesExpected": "Включно з {amount} очікуваного доходу",
         "today": "Сьогодні",
-        "todayLeft": "Залишилось {left} з {limit}",
-        "todayOver": "Перевитрата {amount}",
-        "titleDays": "{title} · ще {days, plural, one {# день} few {# дні} many {# днів} other {# дня}}"
+        "titleDays": "{title} · ще {days, plural, one {# день} few {# дні} many {# днів} other {# дня}}",
+        "todaySpent": "Витрачено {spent}",
+        "todayOf": "з {limit}"
     },
     "auth": {
         "login": "Вхід",
