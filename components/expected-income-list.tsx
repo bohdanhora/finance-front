@@ -111,9 +111,7 @@ export const ExpectedIncomeList = () => {
                                     onSelect: () => setSelectedIncome(item),
                                 },
                             ]}
-                            onEdit={
-                                item.received ? undefined : () => requestListAction("expectedIncome", "edit", item.id)
-                            }
+                            onEdit={() => requestListAction("expectedIncome", "edit", item.id)}
                             onRemove={
                                 item.received ? undefined : () => requestListAction("expectedIncome", "remove", item.id)
                             }

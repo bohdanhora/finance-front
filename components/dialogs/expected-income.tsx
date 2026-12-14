@@ -72,6 +72,7 @@ export const ExpectedIncomeDialog = ({ triggerLabel }: { triggerLabel?: string }
     const symbol = getCurrencySymbol(store.userCurrency);
     const listTotal = store.expectedIncomes.reduce((sum, { amount }) => sum + amount, 0);
     const removable = store.expectedIncomes.filter(({ received }) => !received);
+    const editedReceived = store.expectedIncomes.find((income) => income.id === editingId && income.received);
     const rates = useExchangeRates();
 
     const validationMessages = useValidationMessages();
@@ -131,6 +132,28 @@ export const ExpectedIncomeDialog = ({ triggerLabel }: { triggerLabel?: string }
     };
 
     const onSubmit = async (values: FormValues) => {
+        if (editedReceived) {
+            try {
+                const res = await updateIncome({
+                    item: {
+                        id: editedReceived.id,
+                        title: values.title.trim(),
+                        amount: editedReceived.amount,
+                        day: Number(values.day),
+                        recurring: values.recurring,
+                        ...(editedReceived.cardId ? { cardId: editedReceived.cardId } : {}),
+                        ...(editedReceived.currency && editedReceived.currencyAmount
+                            ? { currency: editedReceived.currency, currencyAmount: editedReceived.currencyAmount }
+                            : {}),
+                    },
+                });
+                store.setExpectedIncomes(res.updatedItems);
+                toast.success(t("updated"));
+                resetForm();
+            } catch {}
+            return;
+        }
+
         const foreign = values.currency !== store.userCurrency;
         const amount = foreign
             ? convertToUserCurrency(Number(values.amount), values.currency, store.userCurrency, rates)
@@ -221,7 +244,8 @@ export const ExpectedIncomeDialog = ({ triggerLabel }: { triggerLabel?: string }
                                 muted={income.received}
                                 copyValue={toMoneyInput(income.amount)}
                                 active={editingId === income.id}
-                                disabled={pending || income.received}
+                                disabled={pending}
+                                removeDisabled={income.received}
                                 editLabel={t("edit")}
                                 removeLabel={t("remove")}
                                 onEdit={() => startEditing(income)}
@@ -243,6 +267,7 @@ export const ExpectedIncomeDialog = ({ triggerLabel }: { triggerLabel?: string }
                                                     <Input
                                                         inputMode="decimal"
                                                         placeholder="40000"
+                                                        disabled={Boolean(editedReceived)}
                                                         {...field}
                                                         onChange={handleDecimalInputChange(field.onChange)}
                                                     />
@@ -257,7 +282,11 @@ export const ExpectedIncomeDialog = ({ triggerLabel }: { triggerLabel?: string }
                                         render={({ field }) => (
                                             <FormItem className="w-20 shrink-0">
                                                 <FormLabel>{t("currencyLabel")}</FormLabel>
-                                                <Select value={field.value} onValueChange={field.onChange}>
+                                                <Select
+                                                    value={field.value}
+                                                    onValueChange={field.onChange}
+                                                    disabled={Boolean(editedReceived)}
+                                                >
                                                     <FormControl>
                                                         <SelectTrigger
                                                             className="w-full"
@@ -306,7 +335,10 @@ export const ExpectedIncomeDialog = ({ triggerLabel }: { triggerLabel?: string }
                                         )}
                                     />
                                 </div>
-                                {isForeign && (
+                                {editedReceived && (
+                                    <p className="text-ink-faint -mt-2 text-xs">{t("receivedLocked")}</p>
+                                )}
+                                {isForeign && !editedReceived && (
                                     <p className="text-ink-faint -mt-2 font-mono text-2xs tabular-nums">
                                         {convertedPreview !== null
                                             ? t("convertedPreview", {
@@ -334,6 +366,7 @@ export const ExpectedIncomeDialog = ({ triggerLabel }: { triggerLabel?: string }
                                     label={t("cardField")}
                                     value={incomeCard || store.cards[0]?.id || ""}
                                     onChange={setIncomeCard}
+                                    disabled={Boolean(editedReceived)}
                                 />
                                 <FormField
                                     control={form.control}

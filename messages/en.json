@@ -1010,7 +1010,8 @@
         "covers": "Covers {count} payments · {amount}",
         "cardField": "Arrives on card",
         "showReceived": "Show received ({count})",
-        "hideReceived": "Hide received"
+        "hideReceived": "Hide received",
+        "receivedLocked": "This income is already marked as received: amount, currency and card change only after you unmark it. Date, title and Every month can change, for example so it does not repeat next month."
     },
     "monobank": {
         "title": "Monobank",

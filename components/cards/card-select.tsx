@@ -15,12 +15,14 @@ export const CardSelect = ({
     onChange,
     label,
     exclude,
+    disabled,
     id = "card-select",
 }: {
     value: string;
     onChange: (cardId: string) => void;
     label?: string;
     exclude?: string;
+    disabled?: boolean;
     id?: string;
 }) => {
     const t = useTranslations("cards");
@@ -34,7 +36,7 @@ export const CardSelect = ({
     return (
         <div className="flex flex-col gap-2">
             <Label htmlFor={id}>{label ?? t("card")}</Label>
-            <Select value={value} onValueChange={onChange}>
+            <Select value={value} onValueChange={onChange} disabled={disabled}>
                 <SelectTrigger id={id} className="w-full">
                     <SelectValue placeholder={t("chooseCard")} />
                 </SelectTrigger>
