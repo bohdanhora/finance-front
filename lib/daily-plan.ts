@@ -1,7 +1,16 @@
 import dayjs, { Dayjs } from "dayjs";
 
-import { BudgetScope, CycleBill, dayInMonth, findMainIncome, payCycleOf } from "./pay-cycle";
+import {
+    BudgetScope,
+    CycleBill,
+    CycleTransaction,
+    dayInMonth,
+    findMainIncome,
+    isFlexibleSpend,
+    payCycleOf,
+} from "./pay-cycle";
 import { roundMoney } from "./money";
+import { TransactionEnum } from "../constants/index";
 
 const TARGETS = 6;
 const DEBT_SHARE = 0.5;
@@ -12,16 +21,20 @@ export type PaydayTarget = {
     days: number;
     left: number;
     perDay: number;
+    reach: number;
     safe: number;
 };
 
+export type Move = { date: Dayjs; amount: number };
+
 export type DailyPlan = {
+    today: Dayjs;
+    start: number;
+    moves: Move[];
     targets: PaydayTarget[];
     balanced: number | null;
     recommended: PaydayTarget | null;
 };
-
-type Move = { date: Dayjs; amount: number };
 
 const billDate = (bill: CycleBill, month: Dayjs) => (bill.day ? dayInMonth(month, bill.day) : month);
 
@@ -92,10 +105,10 @@ export const dailyPlan = ({
         return { date, days, left: roundMoney(left), perDay: roundMoney(left / days) };
     });
 
-    const targets = raw.map((target, index) => ({
-        ...target,
-        safe: roundMoney(Math.min(capacity, ...raw.slice(index).map((item) => item.perDay))),
-    }));
+    const targets = raw.map((target, index) => {
+        const reach = Math.min(...raw.slice(index).map((item) => item.perDay));
+        return { ...target, reach: roundMoney(reach), safe: roundMoney(Math.min(capacity, reach)) };
+    });
 
     const monthlyIncome = scope.incomes
         .filter((income) => income.recurring)
@@ -108,5 +121,115 @@ export const dailyPlan = ({
     const best = targets[targets.length - 1];
     const recommended = targets.find(enough) ?? (best.safe > 0 ? best : null);
 
-    return { targets, balanced, recommended };
+    return { today: day, start, moves, targets, balanced, recommended };
+};
+
+const sumMoves = (moves: Move[], keep: (move: Move) => boolean) =>
+    moves.filter(keep).reduce((total, move) => total + move.amount, 0);
+
+export const balanceBefore = (plan: DailyPlan, date: Dayjs, perDay: number) =>
+    roundMoney(
+        plan.start +
+            sumMoves(plan.moves, (move) => move.date.isBefore(date)) -
+            perDay * Math.max(0, date.diff(plan.today, "day")),
+    );
+
+export const debtFreeTarget = (plan: DailyPlan, perDay: number) =>
+    plan.targets.find((target) => target.reach >= perDay) ?? null;
+
+export type NextCycle = {
+    from: Dayjs;
+    to: Dayjs;
+    days: number;
+    before: number;
+    income: number;
+    bills: number;
+    left: number;
+    perDay: number;
+};
+
+export const nextCycle = (plan: DailyPlan, perDay: number): NextCycle | null => {
+    const [from, to] = plan.targets;
+    if (!from || !to) return null;
+
+    const inside = (move: Move) => !move.date.isBefore(from.date) && move.date.isBefore(to.date);
+    const before = balanceBefore(plan, from.date, perDay);
+    const income = roundMoney(sumMoves(plan.moves, (move) => inside(move) && move.amount > 0));
+    const bills = roundMoney(-sumMoves(plan.moves, (move) => inside(move) && move.amount < 0));
+    const days = Math.max(1, to.date.diff(from.date, "day"));
+    const left = roundMoney(before + income - bills);
+
+    return { from: from.date, to: to.date, days, before, income, bills, left, perDay: roundMoney(left / days) };
+};
+
+export type PaceForecast = { leftAtPayday: number; runsOutOn: Dayjs | null };
+
+export const paceForecast = ({
+    available,
+    spentToday,
+    pace,
+    daysLeft,
+    today = new Date(),
+}: {
+    available: number;
+    spentToday: number;
+    pace: number;
+    daysLeft: number;
+    today?: Date;
+}): PaceForecast => {
+    const day = dayjs(today).startOf("day");
+    const restOfToday = Math.max(0, pace - spentToday);
+    const leftAtPayday = roundMoney(available - restOfToday - pace * Math.max(0, daysLeft - 1));
+
+    if (leftAtPayday >= 0 || pace <= 0) return { leftAtPayday, runsOutOn: null };
+    if (available < restOfToday) return { leftAtPayday, runsOutOn: day };
+    return { leftAtPayday, runsOutOn: day.add(1 + Math.floor((available - restOfToday) / pace), "day") };
+};
+
+export type LimitDay = { date: Dayjs; spent: number; within: boolean | null };
+
+export const limitDays = ({
+    transactions,
+    limit,
+    count = 7,
+    today = new Date(),
+}: {
+    transactions: CycleTransaction[];
+    limit: number;
+    count?: number;
+    today?: Date;
+}) => {
+    const day = dayjs(today).startOf("day");
+    const byDay = new Map<string, { spent: number; logged: boolean }>();
+
+    transactions.forEach((tx) => {
+        if (tx.transactionType !== TransactionEnum.EXPENSE) return;
+        const key = dayjs(tx.date).format("YYYY-MM-DD");
+        const entry = byDay.get(key) ?? { spent: 0, logged: false };
+        byDay.set(key, {
+            spent: entry.spent + (isFlexibleSpend(tx) ? tx.value : 0),
+            logged: true,
+        });
+    });
+
+    const dayOf = (date: Dayjs): LimitDay => {
+        const entry = byDay.get(date.format("YYYY-MM-DD"));
+        if (!entry?.logged) return { date, spent: 0, within: null };
+        return { date, spent: roundMoney(entry.spent), within: limit > 0 && entry.spent <= limit };
+    };
+
+    const days = Array.from({ length: count }, (_, index) => dayOf(day.subtract(count - 1 - index, "day")));
+
+    let streak = 0;
+    const earliest = transactions.reduce<Dayjs | null>((min, tx) => {
+        const date = dayjs(tx.date).startOf("day");
+        return !min || date.isBefore(min) ? date : min;
+    }, null);
+    for (let date = day.subtract(1, "day"); earliest && !date.isBefore(earliest); date = date.subtract(1, "day")) {
+        const result = dayOf(date);
+        if (!result.within) break;
+        streak += 1;
+    }
+
+    return { days, streak };
 };

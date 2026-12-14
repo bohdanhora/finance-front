@@ -140,7 +140,7 @@ export const waitingBills = (bills: CycleBills, incomes: CycleIncome[], cycle: P
     );
 };
 
-const isFlexibleSpend = (tx: CycleTransaction) =>
+export const isFlexibleSpend = (tx: CycleTransaction) =>
     tx.transactionType === TransactionEnum.EXPENSE && tx.categorie !== SAVINGS_CATEGORY && !isEssentialTransaction(tx);
 
 export const flexibleSpending = (transactions: CycleTransaction[], from: Dayjs, today: Date = new Date()) => {

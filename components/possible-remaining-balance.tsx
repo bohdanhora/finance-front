@@ -3,10 +3,9 @@
 import useStore from "store/general";
 import { useMemo, useState } from "react";
 import { formatCurrency, formatSignedCurrency } from "lib/utils";
-import { ALL_SCOPE, safeToSpend, scopeBudget } from "lib/pay-cycle";
-import { ALL_CARDS, balanceForFilter, findCardById, resolveCardFilter } from "lib/cards";
-import { projectRemaining, summarizeExpectedIncomes } from "lib/month-plan";
-import { dailyPlan } from "lib/daily-plan";
+import { ALL_SCOPE, lateIncomes, safeToSpend, scopeBudget } from "lib/pay-cycle";
+import { findCardById, resolveCardFilter } from "lib/cards";
+import { dailyPlan, debtFreeTarget, limitDays, nextCycle, paceForecast } from "lib/daily-plan";
 import { useStatisticsPreferences } from "hooks/use-statistics-preferences";
 import { DailyLimit } from "./dialogs/daily-limit";
 import dayjs from "dayjs";
@@ -19,7 +18,7 @@ import { StatCard } from "./stat-card";
 import { AnimatedMoney } from "./animated-number";
 import { EssentialsChecklist } from "./essentials-checklist";
 import { ExpectedIncomeList } from "./expected-income-list";
-import { PayCyclePanel } from "./pay-cycle-panel";
+import { DebtCard, NextCycleCard, PaceCard, WeekStrip } from "./budget/budget-cards";
 import { CategoryLimits } from "./health/category-limits";
 import { CycleReview, CycleReviewBanner } from "./health/cycle-review";
 import { Button } from "ui/button";
@@ -33,6 +32,7 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
     const tHints = useTranslations("hints");
     const tSections = useTranslations("sections");
     const tHealth = useTranslations("health");
+    const tBudget = useTranslations("budget");
     const store = useStore();
     const cardName = useCardName();
     const preferences = useStatisticsPreferences();
@@ -84,16 +84,7 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
     const { cycle } = result;
     const plain = (value: number) => `${formatCurrency(value)}\u00a0${userSymbol}`;
 
-    const monthPlan = useMemo(() => {
-        const baseAmount = balanceForFilter(selectedCard?.id ?? ALL_CARDS, store.cards, store.totalAmount);
-        const remaining = projectRemaining(baseAmount, store.expectedIncomes, store.essentialsArray);
-        const daysLeft = dayjs().daysInMonth() - dayjs().date() + 1;
-        return {
-            daysLeft,
-            remaining,
-            pendingIncome: summarizeExpectedIncomes(store.expectedIncomes).pending,
-        };
-    }, [selectedCard?.id, store.cards, store.totalAmount, store.expectedIncomes, store.essentialsArray]);
+    const daysLeftInMonth = dayjs().daysInMonth() - dayjs().date() + 1;
 
     const plan = useMemo(
         () =>
@@ -106,20 +97,36 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
     );
     const scopeKey = selectedCard?.id ?? ALL_SCOPE;
     const customLimit = preferences.dailyLimits[scopeKey] ?? null;
-    const nextCycle = plan.targets[1];
+    const planned = customLimit ?? Math.max(0, plan.recommended?.safe ?? 0);
 
     const today = useMemo(() => {
         const onCards = scope.cards.reduce(
             (total, card) => total + Math.max(0, card.balance + Math.max(0, card.creditLimit ?? 0)),
             0,
         );
-        const planned = customLimit ?? Math.max(0, plan.recommended?.safe ?? 0);
         const capped = onCards + result.spentToday < planned;
         const limit = capped ? onCards + result.spentToday : planned;
         const left = limit - result.spentToday;
         const share = limit > 0 ? Math.min(result.spentToday / limit, 1) : result.spentToday > 0 ? 1 : 0;
         return { limit, left, share, capped, onCards };
-    }, [scope.cards, customLimit, plan.recommended, result.spentToday]);
+    }, [scope.cards, planned, result.spentToday]);
+
+    const week = useMemo(
+        () => limitDays({ transactions: scopedTransactions, limit: planned }),
+        [scopedTransactions, planned],
+    );
+    const free = debtFreeTarget(plan, planned);
+    const following = nextCycle(plan, planned);
+    const firstPayday = plan.targets[0];
+    const minusAfterPayday = following ? Math.max(0, -(following.before + following.income)) : 0;
+    const forecast = paceForecast({
+        available: result.withCredit,
+        spentToday: result.spentToday,
+        pace: result.typical.perDay,
+        daysLeft: cycle.daysLeft,
+    });
+    const overTarget = free ?? plan.recommended;
+    const late = lateIncomes(store.expectedIncomes);
 
     const recommendation = plan.recommended
         ? t("todayRecommended", {
@@ -132,7 +139,7 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
         <Section
             title={t("titleDays", {
                 title: selectedCard ? tCycle("cardTitle", { card: cardName(selectedCard) }) : t("thisMonth"),
-                days: monthPlan.daysLeft,
+                days: daysLeftInMonth,
             })}
             description={selectedCard ? tCycle("cardNote") : tSections("thisMonthNote")}
             actions={
@@ -147,6 +154,28 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                 symbol={userSymbol}
                 onOpen={() => setReviewOpen(true)}
             />
+            {late.length > 0 && (
+                <div className="rounded-panel border-warn/40 bg-surface mb-3 flex flex-wrap items-center gap-3 border p-3 sm:p-4">
+                    <p className="min-w-0 flex-1 text-sm">
+                        {tBudget("lateIncome", {
+                            title: late[0].title ?? "",
+                            date: String(late[0].day),
+                            count: late.length,
+                        })}
+                    </p>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                            document
+                                .getElementById("expected-incomes")
+                                ?.scrollIntoView({ behavior: "smooth", block: "center" })
+                        }
+                    >
+                        {tBudget("lateIncomeAction")}
+                    </Button>
+                </div>
+            )}
             <StatGrid anchor="budget" className="grid-cols-1 sm:grid-cols-2">
                 <StatCard
                     tone={today.left < 0 ? "signal" : undefined}
@@ -184,62 +213,45 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                                     {t("todayCapped", { amount: plain(today.onCards) })}
                                 </span>
                             )}
+                            {today.left < 0 && overTarget && overTarget.days > 1 && (
+                                <span className="text-signal mt-0.5 block">
+                                    {tBudget("todayOver", {
+                                        cut: plain(-today.left / (overTarget.days - 1)),
+                                        date: overTarget.date.format("DD.MM"),
+                                    })}
+                                </span>
+                            )}
                             <span className="text-ink-muted mt-0.5 block">
                                 {customLimit !== null ? recommendation : t("todayIsRecommended")}
                             </span>
-                        </>
-                    }
-                />
-                <StatCard
-                    label={t("realDaily")}
-                    hint={tHints("realDaily")}
-                    value={money(result.perDayWithCredit)}
-                    amount={result.perDayWithCredit}
-                    secondary={
-                        <>
-                            <span className="block">
-                                {t("untilPayday", {
-                                    date: result.cycle.end.format("DD.MM"),
-                                    days: result.cycle.daysLeft,
-                                })}
-                            </span>
-                            {result.creditLeft > 0 && (
-                                <span className="block">{t("realDailyOwn", { amount: plain(result.perDay) })}</span>
+                            <WeekStrip days={week.days} today={plan.today} />
+                            {week.streak > 0 && (
+                                <span className="text-good mt-1 block">{tBudget("streak", { days: week.streak })}</span>
                             )}
                         </>
                     }
                 />
-                <StatCard
-                    label={t("remainingAfterEssentials")}
-                    hint={tHints("remainingAfterEssentials")}
-                    value={money(monthPlan.remaining)}
-                    amount={monthPlan.remaining}
-                    secondary={
-                        monthPlan.pendingIncome > 0 ? (
-                            <span className="text-good block">
-                                {t("includesExpected", { amount: plain(monthPlan.pendingIncome) })}
-                            </span>
-                        ) : undefined
-                    }
+                <PaceCard
+                    pace={result.typical.perDay}
+                    paceDays={result.typical.days}
+                    limit={planned}
+                    forecast={forecast}
+                    payday={cycle.end}
+                    symbol={userSymbol}
+                    money={money}
                 />
-                {nextCycle && (
-                    <StatCard
-                        tone="accent"
-                        className="bg-surface"
-                        label={t("dailyNextCycle")}
-                        hint={tHints("dailyNextCycle", {
-                            payday: plan.targets[0].date.format("DD.MM"),
-                            date: nextCycle.date.format("DD.MM"),
-                        })}
-                        value={money(nextCycle.perDay)}
-                        amount={nextCycle.perDay}
-                        secondary={
-                            <span className="block">
-                                {t("untilPayday", { date: nextCycle.date.format("DD.MM"), days: nextCycle.days })}
-                            </span>
-                        }
-                    />
-                )}
+                <DebtCard
+                    scope={scopeKey}
+                    debt={result.debt}
+                    minusAfterPayday={minusAfterPayday}
+                    payday={firstPayday.date}
+                    free={free}
+                    limit={planned}
+                    today={plan.today}
+                    symbol={userSymbol}
+                    money={money}
+                />
+                {following && <NextCycleCard cycle={following} symbol={userSymbol} money={money} />}
             </StatGrid>
 
             <div className="mt-8 grid items-start gap-10 lg:grid-cols-12">
@@ -251,7 +263,9 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                             : "grid gap-8 lg:col-span-12 lg:grid-cols-2 lg:gap-10"
                     }
                 >
-                    <ExpectedIncomeList />
+                    <div id="expected-incomes" className="scroll-mt-24">
+                        <ExpectedIncomeList />
+                    </div>
 
                     <div data-tour="essentials">
                         <EssentialsChecklist
@@ -267,7 +281,6 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
             </div>
 
             <div className="mt-7">
-                <PayCyclePanel result={result} symbol={userSymbol} />
                 <CategoryLimits cycle={cycle} transactions={scopedTransactions} symbol={userSymbol} />
             </div>
             <CycleReview

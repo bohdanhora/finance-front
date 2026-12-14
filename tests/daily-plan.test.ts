@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { dailyPlan } from "../lib/daily-plan";
+import { TransactionEnum } from "../constants/index";
+import { balanceBefore, dailyPlan, debtFreeTarget, limitDays, nextCycle, paceForecast } from "../lib/daily-plan";
 import { ALL_SCOPE, scopeBudget } from "../lib/pay-cycle";
 
 const income = (id: string, amount: number, day: number, received = false) => ({
@@ -106,4 +107,83 @@ test("without a salary the targets fall on the first of each month and nothing i
     assert.equal(plan.targets[0].date.format("YYYY-MM-DD"), "2027-01-01");
     assert.equal(plan.balanced, null);
     assert.equal(plan.recommended?.date.format("YYYY-MM-DD"), "2027-01-01");
+});
+
+const debtScope = () =>
+    scope({
+        cards: [{ id: "credit", balance: -51000, creditLimit: 100000 }],
+        incomes: [income("mine", 100000, 30), income("hers", 53000, 1)],
+        bills: { current: [bill(21000, 20)], next: [], template: [bill(22000, 10)] },
+    });
+
+test("the debt is gone by the first payday the daily amount can keep", () => {
+    const plan = dailyPlan({ scope: debtScope(), today });
+
+    assert.equal(debtFreeTarget(plan, 2000)?.date.format("YYYY-MM-DD"), "2027-01-30");
+    assert.equal(debtFreeTarget(plan, 3000)?.date.format("YYYY-MM-DD"), "2027-02-28");
+    assert.equal(debtFreeTarget(plan, 100000), null);
+    assert.equal(balanceBefore(plan, plan.targets[0].date, 1000), -51000 + 53000 - 21000 - 17000);
+});
+
+test("after payday the salary first closes the minus, then pays the next bills", () => {
+    const plan = dailyPlan({ scope: debtScope(), today });
+    const cycle = nextCycle(plan, 1000);
+
+    assert.ok(cycle);
+    assert.equal(cycle.before, -36000);
+    assert.equal(cycle.income, 153000);
+    assert.equal(cycle.bills, 22000);
+    assert.equal(cycle.left, 95000);
+    assert.equal(cycle.days, 31);
+    assert.equal(cycle.perDay, Math.round((95000 / 31) * 100) / 100);
+});
+
+test("the pace forecast says when the cards run dry before payday", () => {
+    const fine = paceForecast({ available: 10000, spentToday: 0, pace: 500, daysLeft: 10, today });
+    const short = paceForecast({ available: 2000, spentToday: 200, pace: 500, daysLeft: 10, today });
+
+    assert.equal(fine.leftAtPayday, 5000);
+    assert.equal(fine.runsOutOn, null);
+    assert.equal(short.leftAtPayday, -2800);
+    assert.equal(short.runsOutOn?.format("YYYY-MM-DD"), "2026-12-17");
+});
+
+test("days within the limit form a streak that a day without records breaks", () => {
+    const spend = (value: number, date: string, categorie = "food") => ({
+        transactionType: TransactionEnum.EXPENSE,
+        value,
+        date,
+        categorie,
+    });
+    const result = limitDays({
+        transactions: [
+            spend(1500, "2026-12-08T10:00:00"),
+            spend(800, "2026-12-09T10:00:00"),
+            spend(900, "2026-12-11T10:00:00"),
+            spend(5000, "2026-12-12T10:00:00", "savings"),
+            spend(300, "2026-12-12T11:00:00"),
+            spend(2000, "2026-12-13T10:00:00"),
+        ],
+        limit: 1000,
+        today: new Date(2026, 11, 14, 12),
+    });
+
+    assert.deepEqual(
+        result.days.map((day) => day.within),
+        [false, true, null, true, true, false, null],
+    );
+    assert.equal(result.streak, 0);
+
+    const kept = limitDays({
+        transactions: [
+            spend(1500, "2026-12-08T10:00:00"),
+            spend(800, "2026-12-09T10:00:00"),
+            spend(700, "2026-12-12T10:00:00"),
+            spend(900, "2026-12-13T10:00:00"),
+            spend(400, "2026-12-14T10:00:00"),
+        ],
+        limit: 1000,
+        today: new Date(2026, 11, 14, 12),
+    });
+    assert.equal(kept.streak, 2);
 });

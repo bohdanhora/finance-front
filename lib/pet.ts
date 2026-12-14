@@ -10,6 +10,7 @@ export const PET_REWARD_GUIDE: { kind: PetRewardKind; amount: number }[] = [
     { kind: "log", amount: 5 },
     { kind: "save", amount: 20 },
     { kind: "bills", amount: 30 },
+    { kind: "limit", amount: 10 },
     { kind: "streak", amount: 50 },
 ];
 

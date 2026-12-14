@@ -25,7 +25,7 @@ export type Pet = {
     name: string | null;
 };
 
-export type PetRewardKind = "welcome" | "visit" | "log" | "save" | "bills" | "streak" | "achievement";
+export type PetRewardKind = "welcome" | "visit" | "log" | "save" | "bills" | "limit" | "streak" | "achievement";
 
 export type PetReward = {
     key: string;
