@@ -1730,6 +1730,8 @@
         "cycleBills": "Payments until {date}",
         "cycleLeft": "For {days, plural, one {# day} other {# days}}",
         "lateIncome": "{count, plural, one {Income \"{title}\" was due on the {date}, but it is not marked} other {Several incomes are not marked, \"{title}\" was due on the {date}}}. If it came, mark it, if not, move the date, otherwise the numbers are off.",
-        "lateIncomeAction": "Go to income"
+        "lateIncomeAction": "Go to income",
+        "paceNone": "No spending in the last 2 weeks",
+        "paceLeftOwn": "At this pace {amount} is left by payday {date}"
     }
 }

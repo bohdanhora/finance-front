@@ -123,7 +123,9 @@ export const dailyPlan = ({
     const enough = (target: PaydayTarget) =>
         target.safe > 0 && (balanced === null || balanced <= 0 || target.safe >= balanced * DEBT_SHARE);
     const best = targets[targets.length - 1];
-    const recommended = targets.find(enough) ?? (best.safe > 0 ? best : null);
+    const chosen = targets.find(enough) ?? (best.safe > 0 ? best : null);
+    const reached = chosen ? (targets.find((target) => target.reach >= chosen.safe) ?? chosen) : null;
+    const recommended = chosen && reached ? { ...reached, safe: chosen.safe } : null;
 
     return { today: day, start, moves, targets, balanced, recommended };
 };

@@ -1730,6 +1730,8 @@
         "cycleBills": "Платежи до {date}",
         "cycleLeft": "На {days, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
         "lateIncome": "{count, plural, one {Доход «{title}» ждали {date}-го, но он не отмечен} other {Несколько доходов не отмечены, «{title}» ждали {date}-го}}. Пришёл - отметьте, не пришёл - перенесите дату, иначе расчёты неточные.",
-        "lateIncomeAction": "К доходам"
+        "lateIncomeAction": "К доходам",
+        "paceNone": "Трат за последние 2 недели нет",
+        "paceLeftOwn": "В таком темпе к зарплате {date} останется {amount}"
     }
 }

@@ -42,9 +42,15 @@ export const DailyLimit = ({
     const [open, setOpen] = useState(false);
     const [value, setValue] = useState("");
 
-    const options = targets
-        .filter((target, index) => target.safe > 0 && (index < 3 || target === recommended))
-        .filter((target, index, list) => list.findIndex((item) => item.safe === target.safe) === index);
+    const isRecommended = (target: PaydayTarget) =>
+        Boolean(recommended && target.date.isSame(recommended.date, "day") && target.safe === recommended.safe);
+    const options = [
+        ...targets.filter((target, index) => target.safe > 0 && index < 3),
+        ...(recommended && !targets.some(isRecommended) ? [recommended] : []),
+        ...targets.filter((target, index) => index >= 3 && isRecommended(target)),
+    ]
+        .filter((target, index, list) => list.findIndex((item) => item.safe === target.safe) === index)
+        .sort((a, b) => a.date.valueOf() - b.date.valueOf());
     const amount = Number(value.replace(",", "."));
     const valid = value.trim() !== "" && Number.isFinite(amount) && amount > 0;
 
@@ -108,7 +114,7 @@ export const DailyLimit = ({
                                                 <span className="flex min-w-0 flex-col">
                                                     <span className="flex flex-wrap items-center gap-x-2">
                                                         {t("until", { date: target.date.format("DD.MM") })}
-                                                        {target === recommended && (
+                                                        {isRecommended(target) && (
                                                             <span className="text-accent text-xs">
                                                                 {t("recommended")}
                                                             </span>

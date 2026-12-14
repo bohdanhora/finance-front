@@ -49,6 +49,7 @@ export const PaceCard = ({
     paceDays,
     limit,
     forecast,
+    withCredit,
     payday,
     symbol,
     money,
@@ -57,6 +58,7 @@ export const PaceCard = ({
     paceDays: number;
     limit: number;
     forecast: PaceForecast;
+    withCredit: boolean;
     payday: Dayjs;
     symbol: string;
     money: Money;
@@ -73,10 +75,10 @@ export const PaceCard = ({
             label={t("pace")}
             hint={tHints("pace")}
             value={money(paceDays === 0 ? 0 : pace)}
-            amount={paceDays === 0 ? undefined : pace}
+            amount={paceDays === 0 || pace <= 0 ? undefined : pace}
             secondary={
-                paceDays === 0 ? (
-                    <span className="block">{t("paceEmpty")}</span>
+                paceDays === 0 || pace <= 0 ? (
+                    <span className="block">{t(paceDays === 0 ? "paceEmpty" : "paceNone")}</span>
                 ) : (
                     <>
                         {limit > 0 && (
@@ -94,7 +96,10 @@ export const PaceCard = ({
                                       date: forecast.runsOutOn.format("DD.MM"),
                                       payday: payday.format("DD.MM"),
                                   })
-                                : t("paceLeft", { amount: plain(forecast.leftAtPayday), date: payday.format("DD.MM") })}
+                                : t(withCredit ? "paceLeft" : "paceLeftOwn", {
+                                      amount: plain(forecast.leftAtPayday),
+                                      date: payday.format("DD.MM"),
+                                  })}
                         </span>
                     </>
                 )
@@ -241,10 +246,12 @@ export const NextCycleCard = ({ cycle, symbol, money }: { cycle: NextCycle; symb
                     ) : (
                         <Line label={t("cycleKept")} value={`+${plain(cycle.before)}`} />
                     )}
-                    <Line
-                        label={t("cycleBills", { date: cycle.to.format("DD.MM") })}
-                        value={`-${plain(cycle.bills)}`}
-                    />
+                    {cycle.bills > 0 && (
+                        <Line
+                            label={t("cycleBills", { date: cycle.to.format("DD.MM") })}
+                            value={`-${plain(cycle.bills)}`}
+                        />
+                    )}
                     <Line
                         label={t("cycleLeft", { days: cycle.days })}
                         value={signed(cycle.left)}

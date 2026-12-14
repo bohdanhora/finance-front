@@ -236,6 +236,7 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                     paceDays={result.typical.days}
                     limit={planned}
                     forecast={forecast}
+                    withCredit={result.creditLeft > 0}
                     payday={cycle.end}
                     symbol={userSymbol}
                     money={money}

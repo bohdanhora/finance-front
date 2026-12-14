@@ -191,3 +191,10 @@ test("days within the limit form a streak that a day without records breaks", ()
     });
     assert.equal(kept.streak, 2);
 });
+
+test("when the cards cap the amount, the date is the first payday that amount reaches", () => {
+    const plan = dailyPlan({ scope: debtScope(), capacity: 1200, today });
+
+    assert.equal(plan.recommended?.safe, 1200);
+    assert.equal(plan.recommended?.date.format("YYYY-MM-DD"), "2027-01-30");
+});
