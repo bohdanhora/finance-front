@@ -413,6 +413,7 @@ export type StatisticsPreferences = {
     hiddenCategories: string[];
     hiddenTransactions: string[];
     categoryLimits: Record<string, number>;
+    dailyLimits: Record<string, number>;
 };
 
 export type ConnectionsResponse = {

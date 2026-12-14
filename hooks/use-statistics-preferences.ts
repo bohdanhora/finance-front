@@ -8,29 +8,40 @@ import { ConnectionsResponse, StatisticsPreferences } from "types/transactions";
 
 const STORAGE_KEY = "finance:statistics-preferences";
 
-const EMPTY: StatisticsPreferences = { hiddenCategories: [], hiddenTransactions: [], categoryLimits: {} };
+const EMPTY: StatisticsPreferences = {
+    hiddenCategories: [],
+    hiddenTransactions: [],
+    categoryLimits: {},
+    dailyLimits: {},
+};
 
 const uniqueStrings = (value: unknown) =>
     Array.isArray(value)
         ? [...new Set(value.filter((item): item is string => typeof item === "string" && item.length > 0))]
         : [];
 
-const sanitize = (value: unknown): StatisticsPreferences => {
-    const source = (value && typeof value === "object" ? value : {}) as Partial<StatisticsPreferences>;
-    const hiddenCategories = uniqueStrings(source.hiddenCategories);
-    const hiddenTransactions = uniqueStrings(source.hiddenTransactions);
-    const categoryLimits = Object.fromEntries(
-        Object.entries(source.categoryLimits && typeof source.categoryLimits === "object" ? source.categoryLimits : {})
-            .map(([category, limit]): [string, number] => [category, Number(limit)])
+const positiveLimits = (value: unknown) =>
+    Object.fromEntries(
+        Object.entries(value && typeof value === "object" ? value : {})
+            .map(([key, limit]): [string, number] => [key, Number(limit)])
             .filter(([, limit]) => Number.isFinite(limit) && limit > 0),
     );
-    return { hiddenCategories, hiddenTransactions, categoryLimits };
+
+const sanitize = (value: unknown): StatisticsPreferences => {
+    const source = (value && typeof value === "object" ? value : {}) as Partial<StatisticsPreferences>;
+    return {
+        hiddenCategories: uniqueStrings(source.hiddenCategories),
+        hiddenTransactions: uniqueStrings(source.hiddenTransactions),
+        categoryLimits: positiveLimits(source.categoryLimits),
+        dailyLimits: positiveLimits(source.dailyLimits),
+    };
 };
 
 const isEmpty = (preferences: StatisticsPreferences) =>
     !preferences.hiddenCategories.length &&
     !preferences.hiddenTransactions.length &&
-    !Object.keys(preferences.categoryLimits).length;
+    !Object.keys(preferences.categoryLimits).length &&
+    !Object.keys(preferences.dailyLimits).length;
 
 const readCache = (): StatisticsPreferences => {
     try {
@@ -49,7 +60,9 @@ const writeCache = (preferences: StatisticsPreferences) => {
 export const useStatisticsPreferences = () => {
     const queryClient = useQueryClient();
     const { data } = useConnections();
-    const [preferences, setPreferences] = useState<StatisticsPreferences>(readCache);
+    const [preferences, setPreferences] = useState<StatisticsPreferences>(() =>
+        data?.statistics ? sanitize(data.statistics) : readCache(),
+    );
     const uploaded = useRef(false);
 
     const [syncedData, setSyncedData] = useState(data);
@@ -145,6 +158,17 @@ export const useStatisticsPreferences = () => {
         [update],
     );
 
+    const setDailyLimit = useCallback(
+        (scope: string, limit: number | null) =>
+            update((current) => {
+                const dailyLimits = { ...current.dailyLimits };
+                if (limit && limit > 0) dailyLimits[scope] = Math.round(limit * 100) / 100;
+                else delete dailyLimits[scope];
+                return { dailyLimits };
+            }),
+        [update],
+    );
+
     return {
         hidden,
         hiddenTransactions,
@@ -158,5 +182,7 @@ export const useStatisticsPreferences = () => {
         showAll: () => setHidden([]),
         setHidden,
         setLimit,
+        dailyLimits: preferences.dailyLimits,
+        setDailyLimit,
     };
 };

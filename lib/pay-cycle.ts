@@ -33,7 +33,7 @@ export type PayCycle = {
 
 export const ALL_SCOPE = "all";
 
-const dayInMonth = (month: Dayjs, day: number) => month.date(Math.min(day, month.daysInMonth()));
+export const dayInMonth = (month: Dayjs, day: number) => month.date(Math.min(day, month.daysInMonth()));
 
 export const findMainIncome = <T extends CycleIncome>(incomes: T[]): T | null =>
     incomes

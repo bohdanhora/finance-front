@@ -21,11 +21,12 @@ export const putAssistantPreferences = async (assistant: AssistantPreferences) =
 };
 
 export const putStatisticsPreferences = async (statistics: StatisticsPreferences) => {
-    const { hiddenTransactions, ...rest } = statistics;
-    await transactionsAxios.put(
-        "connections/statistics",
-        hiddenTransactions.length ? { ...rest, hiddenTransactions } : rest,
-    );
+    const { hiddenTransactions, dailyLimits, ...rest } = statistics;
+    await transactionsAxios.put("connections/statistics", {
+        ...rest,
+        ...(hiddenTransactions.length ? { hiddenTransactions } : {}),
+        ...(Object.keys(dailyLimits).length ? { dailyLimits } : {}),
+    });
 };
 
 export const putMonobankToken = async (token: string) => {

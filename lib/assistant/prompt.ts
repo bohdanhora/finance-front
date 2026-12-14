@@ -63,7 +63,7 @@ export const buildInstructions = (locale: string, withTools = true) => {
                   "",
               ]),
         "The app (besides recording operations you cannot change anything, point to the right place instead):",
-        "- Overview: balance and card switcher, add income or expense, this month cards (days left, per day, left after payments, per day after payments), the after payday estimate, category limits, essential payments checklist (tick = pay, asks the real amount), expected income (tick = received, shows how to split it), next month plan with the savings percent, recent operations.",
+        "- Overview: balance and card switcher, add income or expense, this month cards (today: left of the daily amount the user can set with the pencil, otherwise the suggested amount that gets out of the red by a coming payday; really per day until payday incl. unused credit; left after payments; per day until the payday after next counting the salary), the after payday estimate, category limits, essential payments checklist (tick = pay, asks the real amount), expected income (tick = received, shows how to split it), next month plan with the savings percent, recent operations.",
         "- Cards (on Overview): add, rename, set credit limit, mark as personal, transfer between cards, change the cover.",
         "- Transactions: the full history with search and filters, edit or delete records, export a PDF report.",
         "- Statistics: period picker (week, month, cycle, quarter, year, custom), card filter, charts, categories with details, compare periods, weekday spending, plan and reality of past months, hide categories or transactions, set category limits, financial health (safety cushion, credit debt trend, subscriptions).",

@@ -290,15 +290,33 @@
         "hidePaid": "Hide paid",
         "showPlanned": "{count} more",
         "hidePlanned": "Show less",
-        "dailyBudget": "Per day before payments",
         "remainingAfterEssentials": "Left after payments",
-        "dailySpendingAvailable": "Per day after payments",
         "includesExpected": "Includes {amount} of expected income",
-        "today": "Today",
+        "today": "Today you can spend",
         "titleDays": "{title} · {days, plural, one {# day} other {# days}} left",
         "todaySpent": "Spent {spent}",
-        "todayOf": "of {limit}",
-        "todayCapped": "{amount} on the cards now, credit included"
+        "todayCapped": "{amount} on the cards now, credit included",
+        "todayRecommended": "We suggest {amount} a day, out of the red by {date}",
+        "todayNoRecommendation": "Nothing to suggest from yet: add a recurring income",
+        "todayIsRecommended": "Suggested amount, you can change it",
+        "realDaily": "Really per day",
+        "realDailyOwn": "Own money {amount} a day",
+        "untilPayday": "Until {date}, {days, plural, one {# day} other {# days}}",
+        "dailyNextCycle": "Per day counting the salary",
+        "dailyLimit": {
+            "title": "How much to spend a day",
+            "description": "The amount for each day on the Today card. Whatever is left does not carry over to tomorrow. Essential payments are not part of it.",
+            "label": "Your own amount a day, {symbol}",
+            "placeholder": "For example, 1500",
+            "options": "Options",
+            "until": "Out of the red by {date}",
+            "recommended": "suggested",
+            "days": "{days, plural, one {# day} other {# days}} at this amount",
+            "balanced": "Without debt, income minus payments gives about {amount} a day.",
+            "noOptions": "No options yet: add a recurring income and a payments template.",
+            "reset": "Back to suggested"
+        },
+        "todayOf": "of {limit}"
     },
     "auth": {
         "login": "Sign in",
@@ -830,10 +848,10 @@
         }
     },
     "hints": {
-        "dailyBudget": "Balance divided by the days left in the month, payments not counted.",
         "remainingAfterEssentials": "Balance plus expected income minus unpaid payments.",
-        "dailySpendingAvailable": "The amount left after payments divided by the days left in the month.",
-        "today": "How much you can still spend today. The daily amount is the per day after payments as of this morning, but never more than the money on the cards right now plus unused credit limit: income that has not arrived yet cannot be spent. Whatever you do not spend carries over to the next days."
+        "today": "How much of the daily amount you can still spend today. Set it yourself with the pencil, otherwise the suggested one is used: the amount a day that gets you out of the red by one of the next paydays, so you live without the credit card after that. Heavy debt is spread over several paydays, but never more than half of the free money goes to it. Never more than the cards hold right now with their credit limit.",
+        "realDaily": "What you can really spend a day until the next salary on the selected card or on all cards: own money plus unused credit limit minus payments before payday, except those paid from the salary. Income that has not arrived is not counted.",
+        "dailyNextCycle": "The salary on {payday} has to last until the next one on {date}. So this takes the money on the cards now, all income and all payments until {date}, next month included, and spreads it over the days until {date}. Credit debt is already taken out."
     },
     "report": {
         "title": "Financial report",

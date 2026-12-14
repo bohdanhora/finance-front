@@ -6,6 +6,9 @@ import { formatCurrency, formatSignedCurrency } from "lib/utils";
 import { ALL_SCOPE, safeToSpend, scopeBudget } from "lib/pay-cycle";
 import { ALL_CARDS, balanceForFilter, findCardById, resolveCardFilter } from "lib/cards";
 import { projectRemaining, summarizeExpectedIncomes } from "lib/month-plan";
+import { dailyPlan } from "lib/daily-plan";
+import { useStatisticsPreferences } from "hooks/use-statistics-preferences";
+import { DailyLimit } from "./dialogs/daily-limit";
 import dayjs from "dayjs";
 import { useTranslations } from "next-intl";
 import { getCurrencySymbol } from "lib/currency";
@@ -32,6 +35,7 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
     const tHealth = useTranslations("health");
     const store = useStore();
     const cardName = useCardName();
+    const preferences = useStatisticsPreferences();
 
     const userCurrency = store.userCurrency;
 
@@ -87,24 +91,42 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
         return {
             daysLeft,
             remaining,
-            dailyBudget: baseAmount / daysLeft,
-            dailyAfterEssentials: remaining / daysLeft,
             pendingIncome: summarizeExpectedIncomes(store.expectedIncomes).pending,
         };
     }, [selectedCard?.id, store.cards, store.totalAmount, store.expectedIncomes, store.essentialsArray]);
+
+    const plan = useMemo(
+        () =>
+            dailyPlan({
+                scope,
+                spentToday: result.spentToday,
+                capacity: (result.withCredit + result.spentToday) / result.cycle.daysLeft,
+            }),
+        [scope, result],
+    );
+    const scopeKey = selectedCard?.id ?? ALL_SCOPE;
+    const customLimit = preferences.dailyLimits[scopeKey] ?? null;
+    const nextCycle = plan.targets[1];
 
     const today = useMemo(() => {
         const onCards = scope.cards.reduce(
             (total, card) => total + Math.max(0, card.balance + Math.max(0, card.creditLimit ?? 0)),
             0,
         );
-        const planned = Math.max(0, monthPlan.remaining + result.spentToday) / monthPlan.daysLeft;
+        const planned = customLimit ?? Math.max(0, plan.recommended?.safe ?? 0);
         const capped = onCards + result.spentToday < planned;
         const limit = capped ? onCards + result.spentToday : planned;
         const left = limit - result.spentToday;
         const share = limit > 0 ? Math.min(result.spentToday / limit, 1) : result.spentToday > 0 ? 1 : 0;
         return { limit, left, share, capped, onCards };
-    }, [scope.cards, monthPlan, result.spentToday]);
+    }, [scope.cards, customLimit, plan.recommended, result.spentToday]);
+
+    const recommendation = plan.recommended
+        ? t("todayRecommended", {
+              amount: plain(plan.recommended.safe),
+              date: plan.recommended.date.format("DD.MM"),
+          })
+        : t("todayNoRecommendation");
 
     return (
         <Section
@@ -130,6 +152,16 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                     tone={today.left < 0 ? "signal" : undefined}
                     label={t("today")}
                     hint={tHints("today")}
+                    action={
+                        <DailyLimit
+                            limit={customLimit}
+                            targets={plan.targets}
+                            recommended={plan.recommended}
+                            balanced={plan.balanced}
+                            symbol={userSymbol}
+                            onSave={(limit) => preferences.setDailyLimit(scopeKey, limit)}
+                        />
+                    }
                     value={money(today.left)}
                     amount={today.left}
                     secondary={
@@ -152,14 +184,30 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                                     {t("todayCapped", { amount: plain(today.onCards) })}
                                 </span>
                             )}
+                            <span className="text-ink-muted mt-0.5 block">
+                                {customLimit !== null ? recommendation : t("todayIsRecommended")}
+                            </span>
                         </>
                     }
                 />
                 <StatCard
-                    label={t("dailyBudget")}
-                    hint={tHints("dailyBudget")}
-                    value={money(monthPlan.dailyBudget)}
-                    amount={monthPlan.dailyBudget}
+                    label={t("realDaily")}
+                    hint={tHints("realDaily")}
+                    value={money(result.perDayWithCredit)}
+                    amount={result.perDayWithCredit}
+                    secondary={
+                        <>
+                            <span className="block">
+                                {t("untilPayday", {
+                                    date: result.cycle.end.format("DD.MM"),
+                                    days: result.cycle.daysLeft,
+                                })}
+                            </span>
+                            {result.creditLeft > 0 && (
+                                <span className="block">{t("realDailyOwn", { amount: plain(result.perDay) })}</span>
+                            )}
+                        </>
+                    }
                 />
                 <StatCard
                     label={t("remainingAfterEssentials")}
@@ -174,14 +222,24 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                         ) : undefined
                     }
                 />
-                <StatCard
-                    tone="accent"
-                    className="bg-surface"
-                    label={t("dailySpendingAvailable")}
-                    hint={tHints("dailySpendingAvailable")}
-                    value={money(monthPlan.dailyAfterEssentials)}
-                    amount={monthPlan.dailyAfterEssentials}
-                />
+                {nextCycle && (
+                    <StatCard
+                        tone="accent"
+                        className="bg-surface"
+                        label={t("dailyNextCycle")}
+                        hint={tHints("dailyNextCycle", {
+                            payday: plan.targets[0].date.format("DD.MM"),
+                            date: nextCycle.date.format("DD.MM"),
+                        })}
+                        value={money(nextCycle.perDay)}
+                        amount={nextCycle.perDay}
+                        secondary={
+                            <span className="block">
+                                {t("untilPayday", { date: nextCycle.date.format("DD.MM"), days: nextCycle.days })}
+                            </span>
+                        }
+                    />
+                )}
             </StatGrid>
 
             <div className="mt-8 grid items-start gap-10 lg:grid-cols-12">
