@@ -227,6 +227,15 @@ export const NextCycleCard = ({ cycle, symbol, money }: { cycle: NextCycle; symb
             secondary={
                 <span className="mt-1 flex flex-col gap-0.5">
                     <Line label={t("cycleIncome")} value={`+${plain(cycle.income)}`} className="text-good" />
+                    {cycle.incomes.length > 1 &&
+                        cycle.incomes.map((income, index) => (
+                            <Line
+                                key={`${income.date.valueOf()}-${index}`}
+                                label={`${income.date.format("DD.MM")} ${income.title ?? ""}`}
+                                value={`+${plain(income.amount)}`}
+                                className="pl-2"
+                            />
+                        ))}
                     {cycle.before < 0 ? (
                         <Line label={t("cycleCloseMinus")} value={`-${plain(-cycle.before)}`} />
                     ) : (

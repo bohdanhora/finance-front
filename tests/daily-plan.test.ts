@@ -132,6 +132,10 @@ test("after payday the salary first closes the minus, then pays the next bills",
     assert.ok(cycle);
     assert.equal(cycle.before, -36000);
     assert.equal(cycle.income, 153000);
+    assert.deepEqual(
+        cycle.incomes.map((move) => move.date.format("YYYY-MM-DD")),
+        ["2026-12-30", "2027-01-01"],
+    );
     assert.equal(cycle.bills, 22000);
     assert.equal(cycle.left, 95000);
     assert.equal(cycle.days, 31);

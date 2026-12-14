@@ -25,7 +25,7 @@ export type PaydayTarget = {
     safe: number;
 };
 
-export type Move = { date: Dayjs; amount: number };
+export type Move = { date: Dayjs; amount: number; title?: string };
 
 export type DailyPlan = {
     today: Dayjs;
@@ -46,7 +46,9 @@ const moneyMoves = (scope: BudgetScope, months: number, today: Date): Move[] => 
 
     scope.incomes
         .filter((income) => !income.received)
-        .forEach((income) => moves.push({ date: later(dayInMonth(month, income.day)), amount: income.amount }));
+        .forEach((income) =>
+            moves.push({ date: later(dayInMonth(month, income.day)), amount: income.amount, title: income.title }),
+        );
 
     scope.bills.current
         .filter((bill) => !bill.checked)
@@ -63,7 +65,9 @@ const moneyMoves = (scope: BudgetScope, months: number, today: Date): Move[] => 
 
         scope.incomes
             .filter((income) => income.recurring)
-            .forEach((income) => moves.push({ date: dayInMonth(target, income.day), amount: income.amount }));
+            .forEach((income) =>
+                moves.push({ date: dayInMonth(target, income.day), amount: income.amount, title: income.title }),
+            );
         plan.forEach((bill) => moves.push({ date: billDate(bill, target), amount: -bill.amount }));
     }
 
@@ -143,6 +147,7 @@ export type NextCycle = {
     days: number;
     before: number;
     income: number;
+    incomes: Move[];
     bills: number;
     left: number;
     perDay: number;
@@ -154,12 +159,25 @@ export const nextCycle = (plan: DailyPlan, perDay: number): NextCycle | null => 
 
     const inside = (move: Move) => !move.date.isBefore(from.date) && move.date.isBefore(to.date);
     const before = balanceBefore(plan, from.date, perDay);
-    const income = roundMoney(sumMoves(plan.moves, (move) => inside(move) && move.amount > 0));
+    const incomes = plan.moves
+        .filter((move) => inside(move) && move.amount > 0)
+        .sort((a, b) => a.date.valueOf() - b.date.valueOf());
+    const income = roundMoney(incomes.reduce((total, move) => total + move.amount, 0));
     const bills = roundMoney(-sumMoves(plan.moves, (move) => inside(move) && move.amount < 0));
     const days = Math.max(1, to.date.diff(from.date, "day"));
     const left = roundMoney(before + income - bills);
 
-    return { from: from.date, to: to.date, days, before, income, bills, left, perDay: roundMoney(left / days) };
+    return {
+        from: from.date,
+        to: to.date,
+        days,
+        before,
+        income,
+        incomes,
+        bills,
+        left,
+        perDay: roundMoney(left / days),
+    };
 };
 
 export type PaceForecast = { leftAtPayday: number; runsOutOn: Dayjs | null };
