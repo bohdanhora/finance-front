@@ -125,16 +125,16 @@ test("the debt is gone by the first payday the daily amount can keep", () => {
     assert.equal(balanceBefore(plan, plan.targets[0].date, 1000), -51000 + 53000 - 21000 - 17000);
 });
 
-test("after payday the salary first closes the minus, then pays the next bills", () => {
+test("every income until the next payday is listed, the minus is shown before any of them", () => {
     const plan = dailyPlan({ scope: debtScope(), today });
     const cycle = nextCycle(plan, 1000);
 
     assert.ok(cycle);
-    assert.equal(cycle.before, -36000);
-    assert.equal(cycle.income, 153000);
+    assert.equal(cycle.before, -89000);
+    assert.equal(cycle.income, 206000);
     assert.deepEqual(
         cycle.incomes.map((move) => move.date.format("YYYY-MM-DD")),
-        ["2026-12-30", "2027-01-01"],
+        ["2026-12-13", "2026-12-30", "2027-01-01"],
     );
     assert.equal(cycle.bills, 22000);
     assert.equal(cycle.left, 95000);

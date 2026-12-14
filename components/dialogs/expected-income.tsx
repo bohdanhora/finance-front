@@ -91,13 +91,27 @@ export const ExpectedIncomeDialog = ({ triggerLabel }: { triggerLabel?: string }
             ? convertToUserCurrency(enteredAmount, currency, store.userCurrency, rates)
             : null;
 
+    const [amountFromItem, setAmountFromItem] = useState(false);
+
+    const switchCurrency = (next: CURRENCY, onChange: (value: CURRENCY) => void) => {
+        const amount = Number(form.getValues("amount"));
+        const from = form.getValues("currency");
+        if (amountFromItem && amount > 0 && from !== next) {
+            const converted = convertToUserCurrency(amount, from, next, rates);
+            if (converted !== null) form.setValue("amount", toMoneyInput(converted), { shouldValidate: true });
+        }
+        onChange(next);
+    };
+
     const resetForm = () => {
+        setAmountFromItem(false);
         setEditingId(null);
         setIncomeCard(store.cards[0]?.id ?? "");
         form.reset(getEmptyValues(store.userCurrency));
     };
 
     const startEditing = (income: ExpectedIncome) => {
+        setAmountFromItem(true);
         setEditingId(income.id);
         setIncomeCard(findCardById(store.cards, income.cardId)?.id ?? store.cards[0]?.id ?? "");
         const foreign = isForeignAmount(income, store.userCurrency);
@@ -269,7 +283,10 @@ export const ExpectedIncomeDialog = ({ triggerLabel }: { triggerLabel?: string }
                                                         placeholder="40000"
                                                         disabled={Boolean(editedReceived)}
                                                         {...field}
-                                                        onChange={handleDecimalInputChange(field.onChange)}
+                                                        onChange={handleDecimalInputChange((value) => {
+                                                            setAmountFromItem(false);
+                                                            field.onChange(value);
+                                                        })}
                                                     />
                                                 </FormControl>
                                                 <FormMessage />
@@ -284,7 +301,9 @@ export const ExpectedIncomeDialog = ({ triggerLabel }: { triggerLabel?: string }
                                                 <FormLabel>{t("currencyLabel")}</FormLabel>
                                                 <Select
                                                     value={field.value}
-                                                    onValueChange={field.onChange}
+                                                    onValueChange={(value) =>
+                                                        switchCurrency(value as CURRENCY, field.onChange)
+                                                    }
                                                     disabled={Boolean(editedReceived)}
                                                 >
                                                     <FormControl>

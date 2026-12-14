@@ -158,11 +158,12 @@ export const nextCycle = (plan: DailyPlan, perDay: number): NextCycle | null => 
     if (!from || !to) return null;
 
     const inside = (move: Move) => !move.date.isBefore(from.date) && move.date.isBefore(to.date);
-    const before = balanceBefore(plan, from.date, perDay);
     const incomes = plan.moves
-        .filter((move) => inside(move) && move.amount > 0)
+        .filter((move) => move.amount > 0 && move.date.isBefore(to.date))
         .sort((a, b) => a.date.valueOf() - b.date.valueOf());
     const income = roundMoney(incomes.reduce((total, move) => total + move.amount, 0));
+    const earlier = sumMoves(incomes, (move) => move.date.isBefore(from.date));
+    const before = roundMoney(balanceBefore(plan, from.date, perDay) - earlier);
     const bills = roundMoney(-sumMoves(plan.moves, (move) => inside(move) && move.amount < 0));
     const days = Math.max(1, to.date.diff(from.date, "day"));
     const left = roundMoney(before + income - bills);
