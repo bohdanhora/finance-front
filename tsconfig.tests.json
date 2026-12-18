@@ -52,6 +52,8 @@
         "lib/offline-queue.ts",
         "tests/offline-queue.test.ts",
         "lib/screenshot-import.ts",
-        "tests/screenshot-import.test.ts"
+        "lib/monobank-sync.ts",
+        "tests/screenshot-import.test.ts",
+        "tests/monobank-sync.test.ts"
     ]
 }

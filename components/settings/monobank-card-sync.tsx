@@ -12,6 +12,8 @@ import { useCardName } from "components/cards/card-face";
 import { Button } from "components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "components/ui/select";
 import { accountLabel, currencyNameByCode, fromMinorUnits } from "lib/monobank";
+import { guessLinks } from "lib/monobank-sync";
+import { twMerge } from "lib/tw";
 import { formatCurrency } from "lib/utils";
 import useStore from "store/general";
 import { MonobankAccount, MonobankClientInfo } from "types/monobank";
@@ -19,7 +21,17 @@ import { MonobankAccount, MonobankClientInfo } from "types/monobank";
 const NONE = "none";
 const CODES: Record<string, number> = { uah: 980, usd: 840, eur: 978 };
 
-export const MonobankCardSync = ({ token }: { token: string }) => {
+export const MonobankCardSync = ({
+    token,
+    knownAccounts: providedAccounts,
+    startOpen = false,
+    bare = false,
+}: {
+    token: string;
+    knownAccounts?: MonobankAccount[];
+    startOpen?: boolean;
+    bare?: boolean;
+}) => {
     const t = useTranslations("monobankSync");
     const queryClient = useQueryClient();
     const cards = useStore((state) => state.cards);
@@ -29,25 +41,36 @@ export const MonobankCardSync = ({ token }: { token: string }) => {
     const { data } = useMonobankLinks(true);
     const save = useSaveMonobankLinks();
 
-    const [accounts, setAccounts] = useState<MonobankAccount[] | null>(null);
+    const [editingAccounts, setAccounts] = useState<MonobankAccount[] | null>(null);
     const [draft, setDraft] = useState<Record<string, string>>({});
     const [loading, setLoading] = useState(false);
+    const [closed, setClosed] = useState(false);
 
     const mainCode = CODES[currency] ?? 980;
     const cached = queryClient.getQueryData<MonobankClientInfo>(monobankClientInfoKey(token));
-    const knownAccounts = accounts ?? cached?.accounts ?? [];
+    const knownAccounts = editingAccounts ?? providedAccounts ?? cached?.accounts ?? [];
+    const savedLinks = Object.fromEntries((data?.links ?? []).map((link) => [link.accountId, link.cardId]));
+    const autoOpen = startOpen && !closed && Boolean(data) && !data?.links.length && Boolean(providedAccounts?.length);
+    const accounts = editingAccounts ?? (autoOpen ? (providedAccounts ?? null) : null);
+    const suggested = accounts ? guessLinks(accounts, cards, mainCode, savedLinks) : {};
+    const chosen = (accountId: string) => draft[accountId] ?? suggested[accountId] ?? NONE;
     const labelOf = (accountId: string) => {
         const account = knownAccounts.find((item) => item.id === accountId);
         return account ? accountLabel(account) : `…${accountId.slice(-4)}`;
     };
 
     const startEditing = async () => {
+        if (providedAccounts?.length) {
+            setAccounts(providedAccounts);
+            setDraft({});
+            return;
+        }
         setLoading(true);
         try {
             const info = await fetchClientInfo(token);
             queryClient.setQueryData(monobankClientInfoKey(token), info);
             setAccounts(info.accounts ?? []);
-            setDraft(Object.fromEntries((data?.links ?? []).map((link) => [link.accountId, link.cardId])));
+            setDraft({});
         } catch (error) {
             toast.error(isRateLimited(error) ? t("rateLimited") : t("loadFailed"));
         } finally {
@@ -58,10 +81,10 @@ export const MonobankCardSync = ({ token }: { token: string }) => {
     const submit = async () => {
         if (!accounts) return;
         const links = accounts
-            .filter((account) => draft[account.id] && draft[account.id] !== NONE)
+            .filter((account) => account.currencyCode === mainCode && chosen(account.id) !== NONE)
             .map((account) => ({
                 accountId: account.id,
-                cardId: draft[account.id],
+                cardId: chosen(account.id),
                 currencyCode: account.currencyCode,
                 balance: account.balance,
                 creditLimit: account.creditLimit,
@@ -76,6 +99,7 @@ export const MonobankCardSync = ({ token }: { token: string }) => {
             applyServerUpdate({ updatedCards: result.updatedCards, totalAmount: result.totalAmount });
         }
         setAccounts(null);
+        setClosed(true);
         toast.success(links.length ? t("saved") : t("stopped"));
     };
 
@@ -84,10 +108,13 @@ export const MonobankCardSync = ({ token }: { token: string }) => {
     }
 
     return (
-        <div className="border-rule grid gap-3 border-t pt-3">
+        <div className={twMerge("grid gap-3", !bare && "border-rule border-t pt-3")}>
             <div>
                 <p className="text-sm font-medium">{t("title")}</p>
                 <p className="text-ink-muted mt-1 text-xs leading-relaxed">{t("body")}</p>
+                {data && !data.links.length && (
+                    <p className="text-warn mt-1 text-xs leading-relaxed">{t("notLinkedYet")}</p>
+                )}
             </div>
 
             {!accounts && (
@@ -135,7 +162,7 @@ export const MonobankCardSync = ({ token }: { token: string }) => {
                                     </p>
                                 </div>
                                 <Select
-                                    value={draft[account.id] ?? NONE}
+                                    value={usable ? chosen(account.id) : NONE}
                                     disabled={!usable}
                                     onValueChange={(value) =>
                                         setDraft((current) => ({ ...current, [account.id]: value }))
@@ -162,7 +189,14 @@ export const MonobankCardSync = ({ token }: { token: string }) => {
                             {save.isPending && <Loader2 className="animate-spin" />}
                             {t("save")}
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setAccounts(null)}>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                                setAccounts(null);
+                                setClosed(true);
+                            }}
+                        >
                             {t("cancel")}
                         </Button>
                     </div>

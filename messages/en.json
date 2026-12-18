@@ -1820,7 +1820,13 @@
         "oneCardOneAccount": "A card can follow only one account",
         "rateLimited": "Monobank allows one request a minute. Try again in a minute.",
         "loadFailed": "Could not load accounts from Monobank",
-        "notConfigured": "Operation import is not set up on the server yet."
+        "notConfigured": "Operation import is not set up on the server yet.",
+        "missedTitle": "Not in the app: {count, plural, one {# operation} other {# operations}} on “{card}”",
+        "missedBody": "Monobank operations from the last {days} days that the linked card does not have. The card balance already matches the bank, so adding them will not change it.",
+        "missedMaybe": "maybe “{name}” from {date}",
+        "missedAdd": "Add {count, plural, one {# operation} other {# operations}}",
+        "missedAdded": "Added: {count}",
+        "notLinkedYet": "No account is linked yet, so bank spending does not reach the app. Check the pairs below and save."
     },
     "screenshotImport": {
         "open": "Import from screenshots",

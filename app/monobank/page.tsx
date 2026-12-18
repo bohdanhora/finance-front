@@ -11,7 +11,9 @@ import Link from "next/link";
 import { isRateLimited, isTokenRejected, useMonobankClientInfo, useMonobankStatement } from "api/monobank";
 import { CategoryBreakdown } from "components/monobank/category-breakdown";
 import { Hint } from "components/hint";
+import { MissedOperations } from "components/monobank/missed-operations";
 import { MonoMark } from "components/monobank/mono-mark";
+import { MonobankCardSync } from "components/settings/monobank-card-sync";
 import { StatementList } from "components/monobank/statement-list";
 import { Navbar } from "components/navbar";
 import { StatCard } from "components/stat-card";
@@ -235,6 +237,12 @@ const MonobankPage = () => {
                         </StatGrid>
                     )}
 
+                    {token && accounts.length > 0 && (
+                        <section className="panel p-5">
+                            <MonobankCardSync token={token} knownAccounts={accounts} startOpen bare />
+                        </section>
+                    )}
+
                     {accounts.length > 0 && (
                         <Section title={t("accounts")}>
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -342,6 +350,8 @@ const MonobankPage = () => {
                                       : t("historyStarting")}
                             </p>
                         )}
+
+                        {account && items.length > 0 && <MissedOperations account={account} items={items} />}
 
                         {summary.byCategory.length > 0 && (
                             <div className="mb-6">

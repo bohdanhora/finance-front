@@ -39,3 +39,28 @@ export const useSaveMonobankLinks = () => {
         onError: showAxiosError,
     });
 };
+
+export type MonobankImportPayload = {
+    accountId: string;
+    balance: number;
+    items: {
+        id: string;
+        time: number;
+        description?: string;
+        comment?: string;
+        mcc?: number;
+        amount: number;
+        balance: number;
+    }[];
+};
+
+export const useImportMonobankOperations = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationKey: ["monobank-links", "import"],
+        mutationFn: async (payload: MonobankImportPayload): Promise<{ added: number; linked: number }> =>
+            (await transactionsAxios.post("monobank/import", payload)).data,
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["all-info"] }),
+        onError: showAxiosError,
+    });
+};
