@@ -19,6 +19,7 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "components/ui/form";
 import { Input } from "components/ui/input";
 import { Button } from "components/ui/button";
+import dayjs from "dayjs";
 import { DateObjectPicker } from "components/ui/date-picker";
 import { Textarea } from "components/ui/textarea";
 import { CategoryCombobox } from "components/categories/category-combobox";
@@ -302,7 +303,14 @@ export const EditTransactionDialog = ({ transaction, open, onOpenChange, onSubmi
                                 <FormItem className="flex flex-col">
                                     <FormLabel>{t("dialogs.dateTime")}</FormLabel>
                                     <FormControl>
-                                        <DateObjectPicker value={field.value} onChange={field.onChange} />
+                                        <DateObjectPicker
+                                            value={field.value}
+                                            onChange={field.onChange}
+                                            disabledDates={(date) =>
+                                                dayjs(date).isAfter(dayjs(), "day") ||
+                                                dayjs(date).isBefore(dayjs("1900-01-01"), "day")
+                                            }
+                                        />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
