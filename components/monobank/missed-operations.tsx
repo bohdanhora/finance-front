@@ -21,6 +21,7 @@ export const MissedOperations = ({ account, items }: { account: MonobankAccount;
     const t = useTranslations("monobankSync");
     const cards = useStore((state) => state.cards);
     const transactions = useStore((state) => state.transactions);
+    const essentials = useStore((state) => state.essentialsArray);
     const cardName = useCardName();
     const { data } = useMonobankLinks(true);
     const importOperations = useImportMonobankOperations();
@@ -30,7 +31,10 @@ export const MissedOperations = ({ account, items }: { account: MonobankAccount;
     const card = link ? cards.find((item) => item.id === link.cardId) : undefined;
     if (!link || !card) return null;
 
-    const rows = missedOperations(items, transactions, card.id, cards[0]?.id);
+    const monthStart = dayjs().startOf("month").unix();
+    const rows = missedOperations(items, transactions, card.id, cards[0]?.id, new Date(), essentials).map((row) =>
+        row.item.time >= monthStart ? row : { ...row, bills: [] },
+    );
     if (!rows.length) return null;
 
     const isChosen = (id: string, maybe: boolean) => skipped[id] ?? maybe;
@@ -62,7 +66,7 @@ export const MissedOperations = ({ account, items }: { account: MonobankAccount;
                 <p className="text-ink-muted mt-1 text-xs leading-relaxed">{t("missedBody", { days: MISSED_DAYS })}</p>
             </div>
             <ul className="grid gap-1">
-                {rows.map(({ item, match }) => {
+                {rows.map(({ item, match, bills }) => {
                     const checked = !isChosen(item.id, match?.kind === "maybe");
                     return (
                         <li key={item.id}>
@@ -83,6 +87,11 @@ export const MissedOperations = ({ account, items }: { account: MonobankAccount;
                                                 date: dayjs(match.date).format("DD.MM"),
                                             })}`}
                                     </span>
+                                    {bills.length > 0 && (
+                                        <span className="text-good block text-xs">
+                                            {t("missedBills", { bills: bills.join(", ") })}
+                                        </span>
+                                    )}
                                 </span>
                                 <span
                                     className={twMerge(

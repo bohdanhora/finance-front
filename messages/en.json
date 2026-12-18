@@ -1826,7 +1826,8 @@
         "missedMaybe": "maybe “{name}” from {date}",
         "missedAdd": "Add {count, plural, one {# operation} other {# operations}}",
         "missedAdded": "Added: {count}",
-        "notLinkedYet": "No account is linked yet, so bank spending does not reach the app. Check the pairs below and save."
+        "notLinkedYet": "No account is linked yet, so bank spending does not reach the app. Check the pairs below and save.",
+        "missedBills": "Marks these bills as paid: {bills}"
     },
     "screenshotImport": {
         "open": "Import from screenshots",

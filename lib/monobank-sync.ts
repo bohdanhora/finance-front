@@ -31,6 +31,35 @@ export type SyncTransaction = ExistingOperation & {
 export type MissedOperation = {
     item: SyncStatementItem;
     match: ExistingMatch | null;
+    group: SyncTransaction[] | null;
+    bills: string[];
+};
+
+export type SyncBill = { id: string; title: string; amount: number; checked: boolean };
+
+const CENT = 0.005;
+const GROUP_WINDOW_MS = 36 * 60 * 60 * 1000;
+
+const combinationSumming = <T>(items: T[], valueOf: (item: T) => number, target: number, maxSize = 3): T[] | null => {
+    const pool = items.slice(0, 12);
+    const search = (start: number, picked: T[], sum: number): T[] | null => {
+        if (picked.length >= 2 && Math.abs(sum - target) < CENT) return picked;
+        if (picked.length === maxSize) return null;
+        for (let index = start; index < pool.length; index += 1) {
+            const next = sum + valueOf(pool[index]);
+            if (next - target > CENT) continue;
+            const found = search(index + 1, [...picked, pool[index]], next);
+            if (found) return found;
+        }
+        return null;
+    };
+    return search(0, [], 0);
+};
+
+export const billsCovering = (bills: SyncBill[], value: number) => {
+    const unpaid = bills.filter((bill) => !bill.checked && bill.amount > 0);
+    const single = unpaid.find((bill) => Math.abs(bill.amount - value) < CENT);
+    return single ? [single] : (combinationSumming(unpaid, (bill) => bill.amount, value) ?? []);
 };
 
 const TYPE_WORDS: Record<string, string[]> = {
@@ -106,6 +135,7 @@ export const missedOperations = (
     cardId: string,
     firstCardId: string | undefined,
     now = new Date(),
+    bills: SyncBill[] = [],
 ): MissedOperation[] => {
     const since = now.getTime() / 1000 - MISSED_DAYS * 24 * 60 * 60;
     const known = new Set(
@@ -113,7 +143,7 @@ export const missedOperations = (
     );
     const fresh = items
         .filter((item) => item.amount !== 0 && item.time >= since && !known.has(`mono-${item.id}`))
-        .sort((a, b) => b.time - a.time);
+        .sort((a, b) => a.time - b.time);
 
     const onCard = transactions.filter((item) => {
         if (item.source || item.bankId) return false;
@@ -136,5 +166,50 @@ export const missedOperations = (
         existing,
     );
 
-    return fresh.map((item, index) => ({ item, match: matches[index] })).filter((row) => row.match?.kind !== "same");
+    const used = new Set(matches.filter(Boolean).map((match) => match!.id));
+    const groupFor = (item: SyncStatementItem, pool: SyncTransaction[]) => {
+        const kind = item.amount > 0 ? "income" : "expense";
+        const time = item.time * 1000;
+        const candidates = pool.filter(
+            (stored) =>
+                !used.has(stored.id) &&
+                !stored.source &&
+                !stored.bankId &&
+                stored.transactionType === kind &&
+                stored.value > 0 &&
+                Math.abs(new Date(stored.date).getTime() - time) <= GROUP_WINDOW_MS,
+        );
+        const found = combinationSumming(candidates, (stored) => stored.value, Math.abs(item.amount) / 100);
+        found?.forEach((stored) => used.add(stored.id));
+        return found;
+    };
+
+    return fresh
+        .map((item, index): MissedOperation => {
+            const match = matches[index];
+            if (match) return { item, match, group: null, bills: [] };
+            const sameCard = groupFor(item, existing);
+            if (sameCard) return { item, match: null, group: sameCard, bills: [] };
+            const anyCard = groupFor(item, transactions);
+            if (anyCard) {
+                const first = anyCard[0];
+                return {
+                    item,
+                    match: {
+                        kind: "maybe",
+                        id: first.id,
+                        description: anyCard.map((stored) => stored.description ?? "").join(" + "),
+                        categorie: first.categorie ?? "",
+                        date: first.date,
+                        value: anyCard.reduce((sum, stored) => sum + stored.value, 0),
+                    },
+                    group: anyCard,
+                    bills: [],
+                };
+            }
+            const covered = item.amount < 0 ? billsCovering(bills, Math.abs(item.amount) / 100) : [];
+            return { item, match: null, group: null, bills: covered.map((bill) => bill.title) };
+        })
+        .filter((row) => row.match?.kind !== "same" && !(row.group && !row.match))
+        .sort((a, b) => b.item.time - a.item.time);
 };

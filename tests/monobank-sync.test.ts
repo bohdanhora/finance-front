@@ -117,3 +117,80 @@ test("missedOperations lists fresh bank operations that the card does not have y
         [["spent", null]],
     );
 });
+
+test("missedOperations hides a transfer written down as two payments and names the bills it would pay", () => {
+    const now = new Date("2026-12-18T12:00:00");
+    const items = [
+        {
+            id: "rent",
+            time: at("2026-12-15T14:17:00"),
+            description: "Любов Іванівна Орендар",
+            amount: -2076000,
+            balance: 6251,
+            mcc: 4829,
+        },
+        {
+            id: "next",
+            time: at("2026-12-16T10:00:00"),
+            description: "Орендар",
+            amount: -2076000,
+            balance: 6251,
+            mcc: 4829,
+        },
+        {
+            id: "split-other-card",
+            time: at("2026-12-17T10:00:00"),
+            description: "Переказ",
+            amount: -50000,
+            balance: 6251,
+            mcc: 4829,
+        },
+    ];
+    const transactions = [
+        {
+            id: "flat",
+            transactionType: "expense",
+            value: 16000,
+            date: new Date("2026-12-15T09:00:00").toISOString(),
+            cardId: "white-card",
+            description: "Квартира",
+        },
+        {
+            id: "bills",
+            transactionType: "expense",
+            value: 4760,
+            date: new Date("2026-12-15T09:00:00").toISOString(),
+            cardId: "white-card",
+            description: "Коммунальные услуги",
+        },
+        {
+            id: "a",
+            transactionType: "expense",
+            value: 300,
+            date: new Date("2026-12-17T09:00:00").toISOString(),
+            cardId: "pumb",
+            description: "Інтернет",
+        },
+        {
+            id: "b",
+            transactionType: "expense",
+            value: 200,
+            date: new Date("2026-12-17T09:00:00").toISOString(),
+            cardId: "pumb",
+            description: "Телефон",
+        },
+    ];
+    const bills = [
+        { id: "x", title: "Квартира", amount: 16000, checked: false },
+        { id: "y", title: "Коммуналка", amount: 4760, checked: false },
+        { id: "z", title: "Інтернет", amount: 300, checked: true },
+    ];
+    const rows = missedOperations(items, transactions, "white-card", "mono", now, bills);
+    assert.deepEqual(
+        rows.map((row) => [row.item.id, row.match?.kind ?? null, row.match?.description ?? null, row.bills]),
+        [
+            ["split-other-card", "maybe", "Інтернет + Телефон", []],
+            ["next", null, null, ["Квартира", "Коммуналка"]],
+        ],
+    );
+});
