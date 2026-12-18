@@ -32,7 +32,9 @@ export const MissedOperations = ({ account, items }: { account: MonobankAccount;
     if (!link || !card) return null;
 
     const monthStart = dayjs().startOf("month").unix();
-    const rows = missedOperations(items, transactions, card.id, cards[0]?.id, new Date(), essentials).map((row) =>
+    const dismissed = new Set(data?.dismissed ?? []);
+    const offered = items.filter((item) => !dismissed.has(item.id));
+    const rows = missedOperations(offered, transactions, card.id, cards[0]?.id, new Date(), essentials).map((row) =>
         row.item.time >= monthStart ? row : { ...row, bills: [] },
     );
     if (!rows.length) return null;

@@ -59,7 +59,7 @@ export type StoreType = {
 };
 
 export type ServerUpdate = {
-    updatedTotals?: { totalAmount: number; totalIncome: number; totalSpend: number };
+    updatedTotals?: { totalAmount?: number; totalIncome: number; totalSpend: number };
     updatedCards?: Card[];
     totalAmount?: number;
 };

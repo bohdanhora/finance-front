@@ -105,7 +105,8 @@
         "nextMonthIcomeChanged": "Next month income: {amount} {currency}",
         "errorOccurred": "Something went wrong. Try again.",
         "percentChanged": "Savings rate updated",
-        "savedOffline": "No connection: the operation is saved on this device and will be sent automatically."
+        "savedOffline": "No connection: the operation is saved on this device and will be sent automatically.",
+        "mergedWithBank": "This operation had already come from the bank, so it was merged with it instead of being counted twice."
     },
     "dialogs": {
         "change": "Change",

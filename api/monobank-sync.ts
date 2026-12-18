@@ -8,6 +8,7 @@ export type MonobankLinkView = { accountId: string; cardId: string };
 
 export type MonobankLinksResponse = {
     links: MonobankLinkView[];
+    dismissed?: string[];
     active: boolean;
     available: boolean;
     updatedCards?: Card[];

@@ -6,7 +6,11 @@ import { CardsMutationResponse, CardTransferPayload, CreateCardPayload, UpdateCa
 
 const applyCardsResponse = (response: CardsMutationResponse) => {
     const store = useStore.getState();
-    store.applyServerUpdate({ updatedCards: response.updatedCards, totalAmount: response.totalAmount });
+    store.applyServerUpdate({
+        updatedCards: response.updatedCards,
+        totalAmount: response.totalAmount,
+        updatedTotals: response.updatedTotals,
+    });
     store.setTransactions(response.updatedTransactions);
 };
 

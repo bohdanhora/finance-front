@@ -117,6 +117,7 @@ export type CardsMutationResponse = {
     updatedCards: Card[];
     updatedTransactions: TransactionType[];
     totalAmount: number;
+    updatedTotals?: { totalSpend: number; totalIncome: number };
 };
 
 export type CreateCardPayload = {

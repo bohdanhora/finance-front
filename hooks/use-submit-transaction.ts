@@ -2,6 +2,8 @@
 
 import { useCallback, useState } from "react";
 import { AxiosError } from "axios";
+import { useTranslations } from "next-intl";
+import { toast } from "react-toastify";
 
 import { setNewTransaction } from "api/main";
 import { isNetworkError } from "lib/offline-queue";
@@ -10,9 +12,12 @@ import { ErrorResponse } from "types/other";
 import useOfflineStore from "store/offline";
 import { NewTransactionPaymentsPayload, NewTransactionResponseType } from "types/transactions";
 
+const MERGED_WITH_BANK = "Transaction already came from the bank";
+
 export type SubmitResult = { queued: true } | { queued: false; response: NewTransactionResponseType };
 
 export const useSubmitTransaction = () => {
+    const t = useTranslations("toasts");
     const add = useOfflineStore((state) => state.add);
     const [pending, setPending] = useState(false);
 
@@ -20,7 +25,9 @@ export const useSubmitTransaction = () => {
         async (payload: NewTransactionPaymentsPayload): Promise<SubmitResult> => {
             setPending(true);
             try {
-                return { queued: false, response: await setNewTransaction(payload) };
+                const response = await setNewTransaction(payload);
+                if (response.message === MERGED_WITH_BANK) toast.info(t("mergedWithBank"));
+                return { queued: false, response };
             } catch (error) {
                 if (isNetworkError(error)) {
                     add(payload);
@@ -32,7 +39,7 @@ export const useSubmitTransaction = () => {
                 setPending(false);
             }
         },
-        [add],
+        [add, t],
     );
 
     return { submit, pending };

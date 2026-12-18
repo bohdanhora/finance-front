@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { transactionsAxios } from "config/axios.instances";
 import { showAxiosError } from "lib/utils";
 import {
@@ -312,9 +312,11 @@ const deleteTransaction = async (payload: DeleteTransactionPayload): Promise<Del
 };
 
 export const useDeleteTransaction = () => {
+    const queryClient = useQueryClient();
     return useMutation({
         mutationKey: ["delete-transaction"],
         mutationFn: deleteTransaction,
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["monobank-links"] }),
         onError: showAxiosError,
     });
 };
@@ -325,9 +327,11 @@ const restoreTransaction = async (payload: DeleteTransactionPayload): Promise<Re
 };
 
 export const useRestoreTransaction = () => {
+    const queryClient = useQueryClient();
     return useMutation({
         mutationKey: ["restore-transaction"],
         mutationFn: restoreTransaction,
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["monobank-links"] }),
         onError: showAxiosError,
     });
 };
