@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { toast } from "react-toastify";
 
 import { usePet } from "hooks/use-pet";
@@ -27,6 +27,7 @@ const VIEWS: View[] = ["home", "shop", "achievements", "streak"];
 export const PetBadge = () => {
     const t = useTranslations("pet");
     const tStreak = useTranslations("streak");
+    const format = useFormatter();
     const { record, reached, frozen, clearMilestone } = useStreak();
 
     const onGranted = useCallback(
@@ -47,7 +48,20 @@ export const PetBadge = () => {
         [t],
     );
 
-    const { pet, catalog, freeze, mood, achievements, achievementRewards } = usePet(onGranted);
+    const onRevoked = useCallback(
+        (rewards: PetReward[]) => {
+            const amount = rewards.reduce((sum, reward) => sum + reward.amount, 0);
+            const days = rewards
+                .map((reward) => (reward.day ? new Date(`${reward.day}T12:00:00`) : null))
+                .filter((date): date is Date => date !== null)
+                .map((date) => format.dateTime(date, { day: "numeric", month: "long" }))
+                .join(", ");
+            toast.info(t("revokedToast", { amount, days, count: rewards.length }));
+        },
+        [format, t],
+    );
+
+    const { pet, catalog, freeze, mood, achievements, achievementRewards } = usePet(onGranted, onRevoked);
 
     const [open, setOpen] = useState(false);
     const [view, setView] = useState<View>("home");

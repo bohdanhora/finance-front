@@ -1411,6 +1411,7 @@
             "limit": "a day within the limit"
         },
         "grantedToast": "+{amount} coins: {reasons}",
+        "revokedToast": "-{amount} coins: after editing operations, {days} went over the daily limit.",
         "frozenToast": "A streak freeze saved your streak{count, plural, one {} other { (# used)}}.",
         "freeze": {
             "title": "Streak freeze",

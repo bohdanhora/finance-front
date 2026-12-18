@@ -10,7 +10,18 @@ import { PetReward } from "types/pet";
 
 const SYNC_DELAY = 700;
 
-export const usePet = (onGranted?: (rewards: PetReward[]) => void) => {
+const transactionsFingerprint = (transactions: { id: string; date: string | Date; value: number }[]) => {
+    let hash = 0;
+    for (const tx of transactions) {
+        const text = `${tx.id}|${new Date(tx.date).getTime()}|${tx.value}`;
+        for (let index = 0; index < text.length; index += 1) {
+            hash = (hash * 31 + text.charCodeAt(index)) | 0;
+        }
+    }
+    return hash;
+};
+
+export const usePet = (onGranted?: (rewards: PetReward[]) => void, onRevoked?: (rewards: PetReward[]) => void) => {
     const streak = useStore((state) => state.streak);
     const transactions = useStore((state) => state.transactions);
     const savingsOperations = useStore((state) => state.savingsOperations);
@@ -21,15 +32,20 @@ export const usePet = (onGranted?: (rewards: PetReward[]) => void) => {
     const { mutateAsync: syncPet } = useSyncPet();
 
     const grantedRef = useRef(onGranted);
+    const revokedRef = useRef(onRevoked);
     useEffect(() => {
         grantedRef.current = onGranted;
-    }, [onGranted]);
+        revokedRef.current = onRevoked;
+    }, [onGranted, onRevoked]);
+
+    const fingerprint = useMemo(() => transactionsFingerprint(transactions), [transactions]);
 
     const checked = essentialsArray.filter((item) => item.checked).length;
     const signature = [
         streak?.lastVisit ?? "",
         streak?.current ?? 0,
         transactions.length,
+        fingerprint,
         savingsOperations.length,
         `${checked}/${essentialsArray.length}`,
         toDayKey(),
@@ -45,6 +61,7 @@ export const usePet = (onGranted?: (rewards: PetReward[]) => void) => {
             try {
                 const result = await syncPet({ day: toDayKey(), offset: new Date().getTimezoneOffset() });
                 if (result.granted?.length) grantedRef.current?.(result.granted);
+                if (result.revoked?.length) revokedRef.current?.(result.revoked);
             } catch {
                 lastSignature.current = null;
             }

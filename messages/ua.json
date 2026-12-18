@@ -1411,6 +1411,7 @@
             "limit": "день у ліміті"
         },
         "grantedToast": "+{amount} монеток: {reasons}",
+        "revokedToast": "-{amount} монеток: після редагування операцій {count, plural, one {день {days} вийшов} few {дні {days} вийшли} other {дні {days} вийшли}} за денний ліміт.",
         "frozenToast": "Заморозка врятувала серію{count, plural, one {} other { (використано #)}}.",
         "freeze": {
             "title": "Заморозка серії",

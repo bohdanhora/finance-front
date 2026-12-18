@@ -34,6 +34,7 @@ export type PetReward = {
     days?: number;
     achievement?: AchievementId;
     tier?: number;
+    day?: string;
 };
 
 export type PetResponse = {
@@ -43,6 +44,7 @@ export type PetResponse = {
     achievements: Achievement[];
     achievementRewards: number[];
     granted?: PetReward[];
+    revoked?: PetReward[];
 };
 
 export type PetSyncPayload = { day: string; offset: number };
