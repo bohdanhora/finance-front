@@ -72,6 +72,7 @@ type Props = {
     onOpenChange: (open: boolean) => void;
 };
 
+const isFutureDay = (day: Date) => dayjs(day).isAfter(dayjs(), "day");
 export const SavingsOperationDialog = ({ open, onOpenChange }: Props) => {
     const t = useTranslations("savings");
     const tNav = useTranslations("navbar");
@@ -299,7 +300,11 @@ export const SavingsOperationDialog = ({ open, onOpenChange }: Props) => {
                                         <FormItem>
                                             <FormLabel>{t("date")}</FormLabel>
                                             <FormControl>
-                                                <DatePicker value={field.value} onChange={field.onChange} />
+                                                <DatePicker
+                                                    value={field.value}
+                                                    onChange={field.onChange}
+                                                    disabledDates={isFutureDay}
+                                                />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -316,7 +321,11 @@ export const SavingsOperationDialog = ({ open, onOpenChange }: Props) => {
                                     <FormItem>
                                         <FormLabel>{t("date")}</FormLabel>
                                         <FormControl>
-                                            <DatePicker value={field.value} onChange={field.onChange} />
+                                            <DatePicker
+                                                value={field.value}
+                                                onChange={field.onChange}
+                                                disabledDates={isFutureDay}
+                                            />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>

@@ -428,6 +428,7 @@ export type StreakRecord = {
     best: number;
     history: string[];
     celebrated: number[];
+    freeFreezeAt?: string;
 };
 
 export type StreakVisitPayload = {

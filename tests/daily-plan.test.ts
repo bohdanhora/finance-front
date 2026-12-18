@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import dayjs from "dayjs";
+
 import { TransactionEnum } from "../constants/index";
 import { balanceBefore, dailyPlan, debtFreeTarget, limitDays, nextCycle, paceForecast } from "../lib/daily-plan";
-import { ALL_SCOPE, scopeBudget } from "../lib/pay-cycle";
+import { ALL_SCOPE, flexibleSpending, scopeBudget } from "../lib/pay-cycle";
+import { filterByMonth, monthTotals } from "../lib/statistics";
+import { TransactionType } from "../types/transactions";
 
 const income = (id: string, amount: number, day: number, received = false) => ({
     id,
@@ -197,4 +201,45 @@ test("when the cards cap the amount, the date is the first payday that amount re
 
     assert.equal(plan.recommended?.safe, 1200);
     assert.equal(plan.recommended?.date.format("YYYY-MM-DD"), "2027-01-30");
+});
+
+test("moving an operation to another day moves it in the week strip, the cycle and the month", () => {
+    const operation = (id: string, value: number, date: string): TransactionType => ({
+        id,
+        transactionType: TransactionEnum.EXPENSE,
+        value,
+        date,
+        categorie: "products",
+        description: id,
+    });
+    const before = [
+        operation("water", 300, "2026-12-17T09:50:00"),
+        operation("cafe", 400, "2026-12-17T09:50:00"),
+        operation("beer", 600, "2026-12-18T09:51:00"),
+    ];
+    const moved = (date: string) => before.map((tx) => (tx.id === "beer" ? { ...tx, date } : tx));
+    const today = new Date(2026, 11, 18, 12);
+    const week = (transactions: TransactionType[]) =>
+        limitDays({ transactions, limit: 1000, count: 2, today }).days.map((day) => [
+            day.date.format("YYYY-MM-DD"),
+            day.spent,
+            day.within,
+        ]);
+
+    assert.deepEqual(week(before), [
+        ["2026-12-17", 700, true],
+        ["2026-12-18", 600, true],
+    ]);
+    assert.deepEqual(week(moved("2026-12-17T09:51:00")), [
+        ["2026-12-17", 1300, false],
+        ["2026-12-18", 0, null],
+    ]);
+
+    const cycleStart = dayjs("2026-12-18");
+    assert.equal(flexibleSpending(before, cycleStart, today), 600);
+    assert.equal(flexibleSpending(moved("2026-12-17T09:51:00"), cycleStart, today), 0);
+
+    assert.equal(monthTotals(filterByMonth(before, "2026-12")).expense, 1300);
+    assert.equal(monthTotals(filterByMonth(moved("2026-11-30T09:51:00"), "2026-12")).expense, 700);
+    assert.equal(monthTotals(filterByMonth(moved("2026-11-30T09:51:00"), "2026-11")).expense, 600);
 });

@@ -6,7 +6,7 @@ import { toast } from "react-toastify";
 
 import { usePet } from "hooks/use-pet";
 import { useStreak } from "hooks/use-streak";
-import { getStreakTier, toDayKey } from "lib/streak";
+import { getStreakTier, isStreakUnprotected, toDayKey } from "lib/streak";
 import { twMerge } from "lib/tw";
 import { PetReward } from "types/pet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "ui/dialog";
@@ -51,6 +51,7 @@ export const PetBadge = () => {
 
     const [open, setOpen] = useState(false);
     const [view, setView] = useState<View>("home");
+    const [shopTab, setShopTab] = useState<"head" | "extras">("head");
     const [picking, setPicking] = useState(false);
 
     useEffect(() => {
@@ -69,6 +70,7 @@ export const PetBadge = () => {
 
     const tier = getStreakTier(record.current);
     const visitedToday = record.history.includes(toDayKey());
+    const unprotected = Boolean(pet) && isStreakUnprotected(record, pet?.freezes ?? 0);
     const species = pet?.species ?? null;
     const choosing = Boolean(pet) && (!species || picking);
 
@@ -84,9 +86,18 @@ export const PetBadge = () => {
                 <button
                     type="button"
                     data-tour="streak"
-                    aria-label={tStreak("badgeLabel", { days: record.current })}
-                    className="border-rule hover:border-rule-strong flex h-9 shrink-0 items-center gap-1.5 rounded-full border pr-2.5 pl-1 sm:gap-2 sm:pr-3 transition-colors"
+                    aria-label={[
+                        tStreak("badgeLabel", { days: record.current }),
+                        unprotected ? t("freeze.atRiskBadge") : null,
+                    ]
+                        .filter(Boolean)
+                        .join(". ")}
+                    title={unprotected ? t("freeze.atRiskBadge") : undefined}
+                    className="border-rule hover:border-rule-strong relative flex h-9 shrink-0 items-center gap-1.5 rounded-full border pr-2.5 pl-1 sm:gap-2 sm:pr-3 transition-colors"
                 >
+                    {unprotected && (
+                        <span className="bg-warn ring-paper absolute -top-0.5 left-6 size-2.5 rounded-full ring-2" />
+                    )}
                     <span
                         className={twMerge(
                             "bg-wash relative flex size-7 items-center justify-center overflow-hidden rounded-full",
@@ -140,7 +151,10 @@ export const PetBadge = () => {
                                 <button
                                     key={item}
                                     type="button"
-                                    onClick={() => setView(item)}
+                                    onClick={() => {
+                                        setShopTab("head");
+                                        setView(item);
+                                    }}
                                     aria-pressed={view === item}
                                     className={twMerge(
                                         "text-ink-muted h-9 flex-1 rounded-lg text-sm font-medium transition-colors",
@@ -158,11 +172,22 @@ export const PetBadge = () => {
                                 species={species}
                                 mood={mood}
                                 freezeLimit={freeze.limit}
+                                streak={record}
                                 onChangeCharacter={() => setPicking(true)}
+                                onOpenShop={() => {
+                                    setShopTab("extras");
+                                    setView("shop");
+                                }}
                             />
                         )}
                         {pet && species && view === "shop" && (
-                            <PetShop pet={pet} species={species} catalog={catalog} freeze={freeze} />
+                            <PetShop
+                                pet={pet}
+                                species={species}
+                                catalog={catalog}
+                                freeze={freeze}
+                                initialTab={shopTab}
+                            />
                         )}
                         {view === "achievements" && (
                             <PetAchievements achievements={achievements} rewards={achievementRewards} />

@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Pencil, Snowflake } from "lucide-react";
+import { Pencil, ShieldAlert, Snowflake } from "lucide-react";
 
 import { useUpdatePetProfile } from "api/pet";
 import { PET_REWARD_GUIDE } from "lib/pet";
+import { daysUntilFreeFreeze, isStreakUnprotected } from "lib/streak";
 import { Pet, PetMood, PetSpecies } from "types/pet";
+import { StreakRecord } from "types/transactions";
 import { Button } from "ui/button";
 import { Input } from "ui/input";
 
@@ -18,13 +20,17 @@ export const PetHome = ({
     species,
     mood,
     freezeLimit,
+    streak,
     onChangeCharacter,
+    onOpenShop,
 }: {
     pet: Pet;
     species: PetSpecies;
     mood: PetMood;
     freezeLimit: number;
+    streak: StreakRecord | null;
     onChangeCharacter: () => void;
+    onOpenShop: () => void;
 }) => {
     const t = useTranslations("pet");
     const [editing, setEditing] = useState(false);
@@ -32,6 +38,8 @@ export const PetHome = ({
     const { mutateAsync: updateProfile, isPending } = useUpdatePetProfile();
 
     const name = pet.name || t(`species.${species}.defaultName`);
+    const freeIn = daysUntilFreeFreeze(streak);
+    const unprotected = isStreakUnprotected(streak, pet.freezes);
 
     const saveName = async () => {
         await updateProfile({ name: draft });
@@ -109,6 +117,25 @@ export const PetHome = ({
                             </dd>
                         </div>
                     </dl>
+
+                    <p className="text-ink-muted -mt-2 text-xs">
+                        {t("freeze.free")}:{" "}
+                        <span className={freeIn ? undefined : "text-good"}>
+                            {freeIn ? t("freeze.freeIn", { days: freeIn }) : t("freeze.freeReady")}
+                        </span>
+                    </p>
+
+                    {unprotected && streak && (
+                        <div className="border-warn/40 bg-warn-wash grid gap-3 rounded-xl border p-3">
+                            <p className="flex gap-2 text-sm leading-relaxed">
+                                <ShieldAlert className="text-warn mt-0.5 size-4 shrink-0" />
+                                {t("freeze.atRisk", { days: streak.current })}
+                            </p>
+                            <Button variant="accent" size="sm" className="justify-self-start" onClick={onOpenShop}>
+                                {t("freeze.atRiskAction")}
+                            </Button>
+                        </div>
+                    )}
 
                     <Button variant="outline" size="sm" className="justify-self-start" onClick={onChangeCharacter}>
                         {t("changeCharacter")}

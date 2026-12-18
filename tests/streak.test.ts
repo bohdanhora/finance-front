@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { getRecentDays, getStreakGoal, getStreakTier, shiftDayKey, toDayKey } from "../lib/streak";
+import {
+    getRecentDays,
+    getStreakGoal,
+    getStreakTier,
+    shiftDayKey,
+    toDayKey,
+    daysUntilFreeFreeze,
+    isStreakUnprotected,
+} from "../lib/streak";
 import { StreakRecord } from "../types/transactions";
 
 const record = (item: Partial<StreakRecord> & Pick<StreakRecord, "lastVisit" | "current">): StreakRecord => ({
@@ -54,4 +62,29 @@ test("shows an empty week when the account has no streak yet", () => {
 test("reads today as a local calendar day", () => {
     assert.equal(toDayKey(new Date(2026, 0, 5, 23, 30)), "2026-01-05");
     assert.equal(shiftDayKey("2026-03-01", -1), "2026-02-28");
+});
+
+test("the free freeze comes back a week after it was used", () => {
+    assert.equal(daysUntilFreeFreeze(null, "2026-12-18"), 0);
+    assert.equal(daysUntilFreeFreeze({}, "2026-12-18"), 0);
+    assert.equal(daysUntilFreeFreeze({ freeFreezeAt: "2026-12-18" }, "2026-12-18"), 7);
+    assert.equal(daysUntilFreeFreeze({ freeFreezeAt: "2026-12-12" }, "2026-12-18"), 1);
+    assert.equal(daysUntilFreeFreeze({ freeFreezeAt: "2026-12-11" }, "2026-12-18"), 0);
+});
+
+test("a long streak with no freeze of any kind is flagged", () => {
+    const record = {
+        lastVisit: "2026-12-18",
+        current: 106,
+        best: 106,
+        history: ["2026-12-18"],
+        celebrated: [10, 50, 100],
+        freeFreezeAt: "2026-12-18",
+    };
+
+    assert.equal(isStreakUnprotected(record, 0, "2026-12-18"), true);
+    assert.equal(isStreakUnprotected(record, 1, "2026-12-18"), false);
+    assert.equal(isStreakUnprotected({ ...record, freeFreezeAt: undefined }, 0, "2026-12-18"), false);
+    assert.equal(isStreakUnprotected({ ...record, current: 3 }, 0, "2026-12-18"), false);
+    assert.equal(isStreakUnprotected(null, 0, "2026-12-18"), false);
 });

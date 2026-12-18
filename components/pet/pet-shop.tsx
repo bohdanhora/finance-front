@@ -125,14 +125,16 @@ export const PetShop = ({
     species,
     catalog,
     freeze,
+    initialTab = "head",
 }: {
     pet: Pet;
     species: PetSpecies;
     catalog: PetItem[];
     freeze: { price: number; limit: number };
+    initialTab?: Tab;
 }) => {
     const t = useTranslations("pet");
-    const [tab, setTab] = useState<Tab>("head");
+    const [tab, setTab] = useState<Tab>(initialTab);
     const items = catalog.filter((item) => item.slot === tab).sort((a, b) => a.price - b.price);
 
     return (

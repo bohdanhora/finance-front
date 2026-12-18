@@ -1414,9 +1414,15 @@
         "frozenToast": "A streak freeze saved your streak{count, plural, one {} other { (# used)}}.",
         "freeze": {
             "title": "Streak freeze",
-            "body": "Protects your streak if you miss a day. Used automatically.",
+            "body": "Protects your streak if you miss a day. Used automatically. One freeze a week is free, bought ones are kept on top of it.",
             "owned": "{count} of {limit} in stock",
-            "full": "Full"
+            "full": "Full",
+            "free": "Free freeze",
+            "freeReady": "ready",
+            "freeIn": "in {days, plural, one {# day} other {# days}}",
+            "atRisk": "Your {days}-day streak is unprotected: the free freeze is used and you have none in stock. Miss a day and it starts over.",
+            "atRiskAction": "Buy a freeze",
+            "atRiskBadge": "Streak unprotected"
         },
         "items": {
             "cap": "Baseball cap",

@@ -51,6 +51,21 @@ export const shiftDayKey = (key: string, days: number) => {
     return formatTimestamp(base + days * MILLISECONDS_PER_DAY);
 };
 
+export const FREE_FREEZE_INTERVAL = 7;
+export const STREAK_AT_RISK_FROM = 7;
+
+export const daysUntilFreeFreeze = (record: Pick<StreakRecord, "freeFreezeAt"> | null, today = toDayKey()) => {
+    const used = record?.freeFreezeAt ? parseDayKey(record.freeFreezeAt) : null;
+    const now = parseDayKey(today);
+    if (used === null || now === null) return 0;
+
+    const passed = Math.round((now - used) / MILLISECONDS_PER_DAY);
+    return Math.max(0, FREE_FREEZE_INTERVAL - passed);
+};
+
+export const isStreakUnprotected = (record: StreakRecord | null, freezes: number, today = toDayKey()) =>
+    !!record && record.current >= STREAK_AT_RISK_FROM && freezes === 0 && daysUntilFreeFreeze(record, today) > 0;
+
 export const getStreakTier = (current: number): StreakTier => {
     let match = STREAK_TIERS[0];
     for (const tier of STREAK_TIERS) {
