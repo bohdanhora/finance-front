@@ -24,6 +24,8 @@ import { twMerge } from "lib/tw";
 import { getCurrencySymbol } from "lib/currency";
 import { ChoooseCurrency } from "./dialogs/choose-currency";
 import { AssistantChat } from "./assistant/assistant-chat";
+import { OfflineQueue } from "./offline-queue";
+import { OfflineStatus } from "./offline-status";
 import { useMonobankToken } from "hooks/use-monobank-token";
 import { CALCULATOR_TOGGLE_EVENT } from "./calculator/desktop-calculator";
 import { NavbarActionsMenu } from "./navbar-actions-menu";
@@ -173,7 +175,9 @@ export const Navbar = () => {
                         </div>
                     </div>
                 </div>
+                <OfflineStatus />
             </header>
+            <OfflineQueue />
             {isMobile && <MobileNav items={navItems} />}
             <ChoooseCurrency />
             <AssistantChat />

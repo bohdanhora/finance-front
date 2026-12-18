@@ -1,5 +1,6 @@
 "use client";
 
+import { ScreenshotImportDialog } from "components/dialogs/screenshot-import";
 import { AmountDelta, AnimatedMoney } from "./animated-number";
 import useStore from "store/general";
 import useBankStore from "store/bank";
@@ -150,6 +151,9 @@ export const Total = () => {
                     <ExpenseDialogComponent />
                     <div className="col-span-2 lg:col-span-1 empty:hidden">
                         <TransferDialog />
+                    </div>
+                    <div className="col-span-2 lg:col-span-1">
+                        <ScreenshotImportDialog />
                     </div>
                 </div>
             </div>

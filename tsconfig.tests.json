@@ -46,6 +46,12 @@
         "tests/monobank.test.ts",
         "tests/assistant.test.ts",
         "tests/cards.test.ts",
-        "tests/product-capture.test.ts"
+        "tests/product-capture.test.ts",
+        "lib/export.ts",
+        "tests/export.test.ts",
+        "lib/offline-queue.ts",
+        "tests/offline-queue.test.ts",
+        "lib/screenshot-import.ts",
+        "tests/screenshot-import.test.ts"
     ]
 }

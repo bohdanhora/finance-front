@@ -9,6 +9,8 @@ import { AccountSessions } from "components/settings/account-sessions";
 import { AssistantConnection } from "components/settings/assistant-connection";
 import { MonobankConnection } from "components/settings/monobank-connection";
 import { ShopButton } from "components/settings/shop-button";
+import { DataExport } from "components/settings/data-export";
+import { NotificationsCard } from "components/settings/notifications-card";
 import { PrivateProvider } from "providers/auth";
 import { GetDataProvider } from "providers/get-data";
 import { PageHeader, PageShell } from "components/wrappers/page-header";
@@ -28,8 +30,10 @@ const SettingsPage = () => {
                         <div className="flex min-w-0 flex-col gap-14">
                             <AssistantConnection />
                             <ShopButton />
+                            <DataExport />
                         </div>
                         <div className="flex min-w-0 flex-col gap-14">
+                            <NotificationsCard />
                             <MonobankConnection />
                             <AccountPassword />
                             <EmailVerificationCard />

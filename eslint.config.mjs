@@ -24,6 +24,7 @@ export default defineConfig([
             "components/savings/goal-cover.tsx",
             "components/savings/link-preview.tsx",
             "components/savings/goal-photo-field.tsx",
+            "components/dialogs/screenshot-import.tsx",
         ],
         rules: { "@next/next/no-img-element": "off" },
     },

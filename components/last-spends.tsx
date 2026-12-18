@@ -14,7 +14,9 @@ import { twMerge } from "lib/tw";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "./ui/button";
 import Cookies from "js-cookie";
-import { useClearData, useDeleteTransaction, useUpdateTransaction } from "api/main";
+import { useClearData, useDeleteTransaction, useRestoreTransaction, useUpdateTransaction } from "api/main";
+import { UndoToast } from "components/undo-toast";
+import { PendingOperations } from "components/pending-operations";
 import { toast } from "react-toastify";
 import {
     Dialog,
@@ -101,6 +103,7 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
 
     const { mutateAsync: clearDataMutation, isPending: clearDataPending } = useClearData();
     const { mutateAsync: deleteTransaction } = useDeleteTransaction();
+    const { mutateAsync: restoreTransaction } = useRestoreTransaction();
     const { mutateAsync: updateTransaction } = useUpdateTransaction();
 
     const ITEMS_PER_PAGE = 20;
@@ -306,17 +309,36 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
         store.applyServerUpdate(res);
         store.setSavingsOperations(res.updatedSavingsOperations);
 
-        if (res.message) {
-            toast.success(res.message);
-        }
+        const undo = async () => {
+            const restored = await restoreTransaction({ transactionId });
+            store.setTransactions(restored.updatedItems);
+            store.applyServerUpdate(restored);
+            store.setSavingsOperations(restored.updatedSavingsOperations);
+            toast.success(t("restoredToast"));
+        };
+
+        toast(
+            ({ closeToast }) => (
+                <UndoToast
+                    message={t("deletedToast")}
+                    action={t("undo")}
+                    onUndo={() => void undo().catch(() => undefined)}
+                    closeToast={closeToast}
+                />
+            ),
+            { autoClose: 8000 },
+        );
     };
 
     if (!store.transactions.length || (compact && !cardTransactions.length)) {
         return (
-            <div className="panel border-dashed px-4 py-10 text-center">
-                <p className="text-sm font-medium">{t("noSpends")}</p>
-                <p className="text-ink-faint mx-auto mt-1.5 max-w-sm text-sm">{t("noTransactionsHint")}</p>
-            </div>
+            <>
+                <PendingOperations className="mt-0 mb-4" />
+                <div className="panel border-dashed px-4 py-10 text-center">
+                    <p className="text-sm font-medium">{t("noSpends")}</p>
+                    <p className="text-ink-faint mx-auto mt-1.5 max-w-sm text-sm">{t("noTransactionsHint")}</p>
+                </div>
+            </>
         );
     }
 
@@ -524,6 +546,7 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
                 </>
             )}
 
+            <PendingOperations />
             <ul className={compact ? undefined : "mt-4"}>
                 {rows.map(({ tx, day, dayHeading, daySpent, showDay }) => {
                     const transfer = isTransfer(tx);
@@ -600,6 +623,7 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
                                                     {!transfer &&
                                                         isEssentialTransaction(tx) &&
                                                         ` · ${t("essentialMark")}`}
+                                                    {tx.source === "monobank" && ` · ${t("monobankMark")}`}
                                                 </span>
                                                 {(!groupByDay || time) && (
                                                     <span className="shrink-0 tabular-nums">

@@ -10,6 +10,7 @@ import { toast } from "react-toastify";
 import { useConnectionsActions } from "api/connections";
 import { fetchClientInfo, isRateLimited, isTokenRejected, monobankClientInfoKey } from "api/monobank";
 import { MonoMark } from "components/monobank/mono-mark";
+import { MonobankCardSync } from "components/settings/monobank-card-sync";
 import { ConnectionCard, KeyField } from "components/settings/connection-card";
 import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
@@ -152,6 +153,7 @@ export const MonobankConnection = () => {
                             {t("disconnect")}
                         </Button>
                     </div>
+                    {token && <MonobankCardSync token={token} />}
                 </div>
             ) : (
                 <div className="flex flex-col gap-2.5">

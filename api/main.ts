@@ -12,6 +12,7 @@ import {
     ClearDataResponseType,
     DeleteTransactionPayload,
     DeleteTransactionResponseType,
+    RestoreTransactionResponseType,
     EssentialPaymentsPayload,
     EssentialPaymentsResponseType,
     NewEssentialPayload,
@@ -46,12 +47,12 @@ import {
     ExpectedIncomeReceivedResponse,
 } from "types/transactions";
 
-const getCurrentMonth = () => {
+export const getCurrentMonth = () => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 };
 
-const allTransactionInfo = async (currentMonth: string): Promise<AllTransactionsInfoResponse> => {
+export const allTransactionInfo = async (currentMonth: string): Promise<AllTransactionsInfoResponse> => {
     const res = await transactionsAxios.get("all-info", {
         params: { currentMonth },
     });
@@ -128,7 +129,7 @@ export const useSetEssentialPayments = () => {
     });
 };
 
-const setNewTransaction = async (payload: NewTransactionPaymentsPayload): Promise<NewTransactionResponseType> => {
+export const setNewTransaction = async (payload: NewTransactionPaymentsPayload): Promise<NewTransactionResponseType> => {
     const res = await transactionsAxios.post("new-transaction", payload);
     return res.data;
 };
@@ -314,6 +315,19 @@ export const useDeleteTransaction = () => {
     return useMutation({
         mutationKey: ["delete-transaction"],
         mutationFn: deleteTransaction,
+        onError: showAxiosError,
+    });
+};
+
+const restoreTransaction = async (payload: DeleteTransactionPayload): Promise<RestoreTransactionResponseType> => {
+    const res = await transactionsAxios.post("restore-transaction", payload);
+    return res.data;
+};
+
+export const useRestoreTransaction = () => {
+    return useMutation({
+        mutationKey: ["restore-transaction"],
+        mutationFn: restoreTransaction,
         onError: showAxiosError,
     });
 };

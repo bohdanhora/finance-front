@@ -1,5 +1,6 @@
 "use client";
 
+import { OfflineNote } from "components/offline-status";
 import React, { useEffect, useMemo, useState } from "react";
 import useStore from "store/general";
 import useBankStore from "store/bank";
@@ -28,7 +29,7 @@ import { Textarea } from "ui/textarea";
 import { useTranslations } from "next-intl";
 import { twMerge } from "lib/tw";
 import { toast } from "react-toastify";
-import { useSetNewTransaction } from "api/main";
+import { useSubmitTransaction } from "hooks/use-submit-transaction";
 import { CURRENCY, TransactionEnum } from "constants/index";
 import { v4 as uuidv4 } from "uuid";
 import dayjs from "dayjs";
@@ -54,7 +55,7 @@ export const ExpenseDialogComponent = () => {
     const t = useTranslations();
     const validationMessages = useValidationMessages();
 
-    const { mutateAsync: setNewTransactionAsync, isPending: setNewTransactionPending } = useSetNewTransaction();
+    const { submit: submitTransaction, pending: setNewTransactionPending } = useSubmitTransaction();
 
     const [open, setOpen] = useState(false);
     const [cardId, setCardId] = useState("");
@@ -130,8 +131,16 @@ export const ExpenseDialogComponent = () => {
         };
 
         try {
-            const response = await setNewTransactionAsync(createTransaction);
+            const result = await submitTransaction(createTransaction);
 
+            if (result.queued) {
+                toast.info(t("toasts.savedOffline"));
+                resetForm();
+                setOpen(false);
+                return;
+            }
+
+            const { response } = result;
             store.applyServerUpdate(response);
             store.setTransactions(response.updatedItems);
             store.setSavingsOperations(response.updatedSavingsOperations);
@@ -147,7 +156,6 @@ export const ExpenseDialogComponent = () => {
             setOpen(false);
         } catch (error) {
             console.error(error);
-            toast.error(t("toasts.errorOccurred") || "Error occurred");
         }
     };
 
@@ -369,6 +377,7 @@ export const ExpenseDialogComponent = () => {
                                 </FormItem>
                             )}
                         />
+                        <OfflineNote />
                         <DialogFooter>
                             <DialogClose asChild>
                                 <Button variant="secondary">{t("dialogs.cancel")}</Button>

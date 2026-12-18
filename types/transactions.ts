@@ -182,6 +182,7 @@ export type TransactionType = {
     essential?: boolean;
     cardId?: string;
     toCardId?: string;
+    source?: "monobank";
 };
 
 export type EssentialType = {
@@ -479,6 +480,10 @@ export type SavePercentResponseType = {
 
 export type DeleteTransactionPayload = {
     transactionId: string;
+};
+
+export type RestoreTransactionResponseType = Omit<DeleteTransactionResponseType, "deletedTransactionId"> & {
+    restoredTransaction: TransactionType;
 };
 
 export type DeleteTransactionResponseType = {

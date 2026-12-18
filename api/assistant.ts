@@ -12,6 +12,7 @@ import {
 import { AssistantMessage } from "lib/assistant/storage";
 import { blobToBase64 } from "lib/audio-wav";
 import { ASSISTANT_TOOLS, AssistantToolData, runAssistantTool } from "lib/assistant/tools";
+import { extractJson, parseScan, SCAN_SCHEMA, ScannedOperation, scanInstructions } from "lib/screenshot-import";
 
 const MAX_TOKENS = 16000;
 const MAX_ROUNDS = 8;
@@ -507,6 +508,124 @@ export const transcribeSpeech = async ({
             ],
         });
         return (completion.choices[0]?.message?.content ?? "").trim();
+    } catch (error) {
+        throw classify(error);
+    }
+};
+
+export type ScanOptions = {
+    connection: AssistantConnection;
+    images: string[];
+    today: string;
+    signal: AbortSignal;
+};
+
+const scanWithAnthropic = async ({ connection, images, today, signal }: ScanOptions) => {
+    const client = anthropicClient(connection);
+    const model = connection.model;
+    const content: Anthropic.Beta.BetaContentBlockParam[] = [
+        ...images.flatMap((data, index) => [
+            { type: "text" as const, text: `Screenshot ${index + 1}` },
+            { type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data } },
+        ]),
+        { type: "text" as const, text: "List the operations from these screenshots." },
+    ];
+    const effort = supportsEffort(model) ? { effort: "medium" as const } : {};
+    const base = {
+        model,
+        max_tokens: MAX_TOKENS,
+        system: scanInstructions(today, images.length),
+        messages: [{ role: "user" as const, content }],
+    };
+    const attempts = [
+        ...(supportsFallbacks(model) ? [{ fallbacks: true, format: true }] : []),
+        { fallbacks: false, format: true },
+        { fallbacks: false, format: false },
+    ];
+
+    for (const [index, attempt] of attempts.entries()) {
+        const request = {
+            ...base,
+            output_config: {
+                ...effort,
+                ...(attempt.format ? { format: { type: "json_schema" as const, schema: SCAN_SCHEMA } } : {}),
+            },
+            ...(attempt.fallbacks ? { betas: [ASSISTANT_FALLBACK_BETA], fallbacks: "default" as const } : {}),
+        };
+        try {
+            const final = await client.beta.messages.stream(request, { signal }).finalMessage();
+            if (final.stop_reason === "refusal") throw new AssistantError("refusal");
+            return final.content.map((block) => (block.type === "text" ? block.text : "")).join("");
+        } catch (error) {
+            if (!(error instanceof Anthropic.BadRequestError) || index === attempts.length - 1) throw error;
+        }
+    }
+    return "";
+};
+
+const scanWithResponses = async ({ connection, images, today, signal }: ScanOptions) => {
+    const client = openaiClient(connection);
+    const response = await client.responses.create(
+        {
+            model: connection.model,
+            instructions: scanInstructions(today, images.length),
+            input: [
+                {
+                    role: "user",
+                    content: [
+                        ...images.flatMap((data, index) => [
+                            { type: "input_text" as const, text: `Screenshot ${index + 1}` },
+                            {
+                                type: "input_image" as const,
+                                image_url: `data:image/jpeg;base64,${data}`,
+                                detail: "high" as const,
+                            },
+                        ]),
+                        { type: "input_text" as const, text: "List the operations from these screenshots." },
+                    ],
+                },
+            ],
+            text: { format: { type: "json_schema", name: "operations", schema: { ...SCAN_SCHEMA }, strict: true } },
+        },
+        { signal },
+    );
+    return response.output_text;
+};
+
+const scanWithChat = async ({ connection, images, today, signal }: ScanOptions) => {
+    const client = openaiClient(connection);
+    const response = await client.chat.completions.create(
+        {
+            model: connection.model,
+            messages: [
+                { role: "system", content: scanInstructions(today, images.length) },
+                {
+                    role: "user",
+                    content: [
+                        ...images.flatMap((data, index) => [
+                            { type: "text" as const, text: `Screenshot ${index + 1}` },
+                            { type: "image_url" as const, image_url: { url: `data:image/jpeg;base64,${data}` } },
+                        ]),
+                        { type: "text" as const, text: "List the operations from these screenshots." },
+                    ],
+                },
+            ],
+        },
+        { signal },
+    );
+    return response.choices[0]?.message?.content ?? "";
+};
+
+export const scanScreenshots = async (options: ScanOptions): Promise<ScannedOperation[]> => {
+    try {
+        const { provider } = options.connection;
+        const text =
+            provider.kind === "anthropic"
+                ? await scanWithAnthropic(options)
+                : provider.id === "openai"
+                  ? await scanWithResponses(options)
+                  : await scanWithChat(options);
+        return parseScan(extractJson(text), options.images.length);
     } catch (error) {
         throw classify(error);
     }

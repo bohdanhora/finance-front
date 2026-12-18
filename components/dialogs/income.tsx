@@ -1,5 +1,6 @@
 "use client";
 
+import { OfflineNote } from "components/offline-status";
 import { useForm } from "react-hook-form";
 import useStore from "store/general";
 import { Button } from "ui/button";
@@ -23,7 +24,7 @@ import { formatCurrency, handleDecimalInputChange } from "lib/utils";
 import { useTranslations } from "next-intl";
 import { toast } from "react-toastify";
 import { twMerge } from "lib/tw";
-import { useSetNewTransaction } from "api/main";
+import { useSubmitTransaction } from "hooks/use-submit-transaction";
 import { v4 as uuidv4 } from "uuid";
 import { TransactionEnum } from "constants/index";
 import { useEffect, useMemo, useState } from "react";
@@ -41,7 +42,7 @@ export const IncomeDialogComponent = () => {
 
     const t = useTranslations();
 
-    const { mutateAsync: setNewTransactionAsync, isPending: setNewTransactionPending } = useSetNewTransaction();
+    const { submit: submitTransaction, pending: setNewTransactionPending } = useSubmitTransaction();
 
     const [open, setOpen] = useState(false);
     const [cardId, setCardId] = useState("");
@@ -84,8 +85,16 @@ export const IncomeDialogComponent = () => {
         };
 
         try {
-            const response = await setNewTransactionAsync(createTransaction);
+            const result = await submitTransaction(createTransaction);
 
+            if (result.queued) {
+                toast.info(t("toasts.savedOffline"));
+                resetForm();
+                setOpen(false);
+                return;
+            }
+
+            const { response } = result;
             store.applyServerUpdate(response);
             store.setTransactions(response.updatedItems);
 
@@ -100,7 +109,6 @@ export const IncomeDialogComponent = () => {
             setOpen(false);
         } catch (error) {
             console.error(error);
-            toast.error(t("toasts.errorOccurred") || "Error occurred");
         }
     };
 
@@ -175,6 +183,7 @@ export const IncomeDialogComponent = () => {
                                 </FormItem>
                             )}
                         />
+                        <OfflineNote />
                         <DialogFooter>
                             <DialogClose asChild>
                                 <Button variant="secondary">{t("dialogs.cancel")}</Button>
