@@ -5,7 +5,15 @@ import { useMemo, useState } from "react";
 import { formatCurrency, formatSignedCurrency } from "lib/utils";
 import { ALL_SCOPE, lateIncomes, safeToSpend, scopeBudget } from "lib/pay-cycle";
 import { findCardById, resolveCardFilter } from "lib/cards";
-import { dailyPlan, debtFreeTarget, limitDays, nextCycle, paceForecast } from "lib/daily-plan";
+import {
+    dailyPlan,
+    debtFreeTarget,
+    limitDays,
+    nextCycle,
+    paceForecast,
+    upcomingMoves,
+    weekBudget,
+} from "lib/daily-plan";
 import { useStatisticsPreferences } from "hooks/use-statistics-preferences";
 import { DailyLimit } from "./dialogs/daily-limit";
 import dayjs from "dayjs";
@@ -18,7 +26,7 @@ import { StatCard } from "./stat-card";
 import { AnimatedMoney } from "./animated-number";
 import { EssentialsChecklist } from "./essentials-checklist";
 import { ExpectedIncomeList } from "./expected-income-list";
-import { DebtCard, NextCycleCard, PaceCard, WeekStrip } from "./budget/budget-cards";
+import { NextCycleCard, UntilPaydayCard, WeekCard } from "./budget/budget-cards";
 import { CategoryLimits } from "./health/category-limits";
 import { CycleReview, CycleReviewBanner } from "./health/cycle-review";
 import { Button } from "ui/button";
@@ -111,21 +119,32 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
         return { limit, left, share, capped, onCards };
     }, [scope.cards, planned, result.spentToday]);
 
-    const week = useMemo(
-        () => limitDays({ transactions: scopedTransactions, limit: planned }),
+    const streak = useMemo(
+        () => limitDays({ transactions: scopedTransactions, limit: planned }).streak,
         [scopedTransactions, planned],
+    );
+    const billCategories = useMemo(
+        () =>
+            [...store.essentialsArray, ...store.defaultEssentialsArray]
+                .map((bill) => bill.category)
+                .filter((category): category is string => Boolean(category)),
+        [store.essentialsArray, store.defaultEssentialsArray],
+    );
+    const week = useMemo(
+        () => weekBudget({ transactions: scopedTransactions, limit: planned, billCategories }),
+        [scopedTransactions, planned, billCategories],
     );
     const free = debtFreeTarget(plan, planned);
     const following = nextCycle(plan, planned);
-    const firstPayday = plan.targets[0];
     const minusAfterPayday = following ? Math.max(0, -(following.before + following.income)) : 0;
     const forecast = paceForecast({
-        available: result.withCredit,
+        available: result.available + result.expected,
         spentToday: result.spentToday,
         pace: result.typical.perDay,
         daysLeft: cycle.daysLeft,
     });
     const overTarget = free ?? plan.recommended;
+    const events = upcomingMoves(plan, cycle.end);
     const late = lateIncomes(store.expectedIncomes);
 
     const recommendation = plan.recommended
@@ -221,38 +240,47 @@ export const PossibleRemaining = ({ recent }: { recent?: React.ReactNode }) => {
                                     })}
                                 </span>
                             )}
+                            {today.left >= 0 && (
+                                <span className="mt-0.5 block">
+                                    {tBudget("tomorrowAgain", { limit: plain(planned) })}
+                                </span>
+                            )}
                             <span className="text-ink-muted mt-0.5 block">
                                 {customLimit !== null ? recommendation : t("todayIsRecommended")}
                             </span>
-                            <WeekStrip days={week.days} today={plan.today} />
-                            {week.streak > 0 && (
-                                <span className="text-good mt-1 block">{tBudget("streak", { days: week.streak })}</span>
-                            )}
                         </>
                     }
                 />
-                <PaceCard
-                    pace={result.typical.perDay}
-                    paceDays={result.typical.days}
+                <WeekCard
+                    week={week}
                     limit={planned}
-                    forecast={forecast}
-                    withCredit={result.creditLeft > 0}
-                    payday={cycle.end}
-                    symbol={userSymbol}
-                    money={money}
-                />
-                <DebtCard
-                    scope={scopeKey}
-                    debt={result.debt}
-                    minusAfterPayday={minusAfterPayday}
-                    payday={firstPayday.date}
-                    free={free}
-                    limit={planned}
+                    streak={streak}
                     today={plan.today}
                     symbol={userSymbol}
                     money={money}
                 />
-                {following && <NextCycleCard cycle={following} symbol={userSymbol} money={money} />}
+                <UntilPaydayCard
+                    payday={cycle.end}
+                    anchored={cycle.anchored}
+                    forecast={forecast}
+                    pace={result.typical.perDay}
+                    paceDays={result.typical.days}
+                    creditLeft={result.creditLeft}
+                    events={events}
+                    symbol={userSymbol}
+                    money={money}
+                />
+                {following && (
+                    <NextCycleCard
+                        cycle={following}
+                        debt={result.debt}
+                        minusAfterPayday={minusAfterPayday}
+                        free={free}
+                        limit={planned}
+                        symbol={userSymbol}
+                        money={money}
+                    />
+                )}
             </StatGrid>
 
             <div className="mt-8 grid items-start gap-10 lg:grid-cols-12">

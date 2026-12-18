@@ -19,14 +19,18 @@ export const StatCard = ({
     amount?: number;
     action?: React.ReactNode;
     hint?: string;
-    tone?: "accent" | "signal";
+    tone?: "accent" | "signal" | "warn";
     className?: string;
 }) => {
     return (
         <div className={twMerge("relative flex min-w-0 flex-col gap-3 p-4 sm:p-5", className)}>
             <div className="flex min-h-5 items-start justify-between gap-2">
                 <p className="label flex min-w-0 items-center gap-1.5">
-                    {tone && <span className={twMerge("tick", tone === "signal" && "bg-signal")} />}
+                    {tone && (
+                        <span
+                            className={twMerge("tick", tone === "signal" && "bg-signal", tone === "warn" && "bg-warn")}
+                        />
+                    )}
                     <span className="min-w-0">{label}</span>
                     {hint && <Hint text={hint} />}
                 </p>
@@ -37,6 +41,7 @@ export const StatCard = ({
                     "figure figure-light text-figure min-w-0 truncate",
                     tone === "accent" && "text-accent",
                     tone === "signal" && "text-signal",
+                    tone === "warn" && "text-warn",
                 )}
             >
                 {value}

@@ -4,7 +4,16 @@ import test from "node:test";
 import dayjs from "dayjs";
 
 import { TransactionEnum } from "../constants/index";
-import { balanceBefore, dailyPlan, debtFreeTarget, limitDays, nextCycle, paceForecast } from "../lib/daily-plan";
+import {
+    balanceBefore,
+    dailyPlan,
+    debtFreeTarget,
+    limitDays,
+    nextCycle,
+    paceForecast,
+    upcomingMoves,
+    weekBudget,
+} from "../lib/daily-plan";
 import { ALL_SCOPE, flexibleSpending, scopeBudget } from "../lib/pay-cycle";
 import { filterByMonth, monthTotals } from "../lib/statistics";
 import { TransactionType } from "../types/transactions";
@@ -242,4 +251,66 @@ test("moving an operation to another day moves it in the week strip, the cycle a
     assert.equal(monthTotals(filterByMonth(before, "2026-12")).expense, 1300);
     assert.equal(monthTotals(filterByMonth(moved("2026-11-30T09:51:00"), "2026-12")).expense, 700);
     assert.equal(monthTotals(filterByMonth(moved("2026-11-30T09:51:00"), "2026-11")).expense, 600);
+});
+
+test("the week budget runs Monday to Sunday and leaves out bills and bill categories", () => {
+    const thursday = new Date(2026, 11, 17, 15);
+    const spend = (date: Date, value: number, categorie = "groceries", essential = false) => ({
+        transactionType: TransactionEnum.EXPENSE,
+        value,
+        date: date.toISOString(),
+        categorie,
+        essential,
+    });
+    const week = weekBudget({
+        transactions: [
+            spend(new Date(2026, 11, 13, 12), 900),
+            spend(new Date(2026, 11, 14, 12), 300),
+            spend(new Date(2026, 11, 15, 12), 1200, "restaurant"),
+            spend(new Date(2026, 11, 15, 13), 16000, "housing", true),
+            spend(new Date(2026, 11, 17, 9), 200),
+            spend(new Date(2026, 11, 16, 9), 4760, "utilities"),
+            spend(new Date(2026, 11, 16, 10), 600, "health"),
+        ],
+        limit: 500,
+        billCategories: ["health"],
+        today: thursday,
+    });
+
+    assert.equal(week.days.length, 7);
+    assert.equal(week.days[0].date.format("DD.MM"), "14.12");
+    assert.equal(week.budget, 3500);
+    assert.equal(week.spent, 1700);
+    assert.equal(week.left, 1800);
+    assert.equal(week.daysLeft, 4);
+    assert.equal(week.perDay, 450);
+    assert.deepEqual(week.top, { category: "restaurant", amount: 1200 });
+    assert.deepEqual(
+        week.days.map((day) => (day.future ? "f" : day.within === null ? "-" : day.within ? "y" : "n")),
+        ["y", "n", "y", "y", "f", "f", "f"],
+    );
+});
+
+test("upcoming moves list the next incomes and bills until payday in date order", () => {
+    const plan = dailyPlan({
+        scope: scope({
+            cards: [{ id: "c", balance: 1000 }],
+            incomes: [
+                { ...income("mine", 100000, 30), title: "Зарплата" },
+                { ...income("side", 5000, 20), title: "Підробіток", recurring: false },
+            ],
+            bills: { current: [{ ...bill(300, 15), title: "Інтернет" }], next: [], template: [] },
+        }),
+        today,
+    });
+    const events = upcomingMoves(plan, dayjs(new Date(2026, 11, 30)));
+
+    assert.deepEqual(
+        events.map((event) => [event.date.format("DD.MM"), event.title, event.amount]),
+        [
+            ["15.12", "Інтернет", -300],
+            ["20.12", "Підробіток", 5000],
+            ["30.12", "Зарплата", 100000],
+        ],
+    );
 });

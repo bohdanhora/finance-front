@@ -848,10 +848,10 @@
         }
     },
     "hints": {
-        "today": "How much of the daily amount you can still spend today. Set it yourself with the pencil, otherwise the suggested one is used: the amount a day that gets you out of the red by one of the next paydays, so you live without the credit card after that. Heavy debt is spread over several paydays, but never more than half of the free money goes to it. The bars below are the last 7 days: green within, red over, grey without records. Every day within your own amount on all cards earns the pet 10 coins.",
-        "pace": "How much you usually spend a day: the last 14 days on the selected cards, without essential payments, savings and big one-off purchases. The forecast extends this pace to payday and compares it with the money on the cards plus credit limit after payments.",
-        "debt": "Credit card debt right now. Below: the minus left after payday if you spend the daily amount, and by which payday it goes away completely so you can live without the credit card. The bar shows how many days of that path are behind you.",
-        "afterPayday": "What it looks like by payday {date} if you spend the daily amount until then. Coming in is every income from today to {next}: the ones you are still waiting for (including before payday) and the recurring ones that repeat next month. Close the minus is how deep in the red you would be by payday without that income. The income first closes the minus, then the payments until {next}, and the rest is spread over the days from {date} to {next}."
+        "today": "How much of the daily amount you can still spend today. Set it yourself with the pencil, otherwise the recommended one is used: the amount a day that gets you out of the minus by one of the next paydays and then lets you live without the credit card. Large debts are spread over several paydays, but no more than half of the free money goes to debt. Every day within your amount on all cards earns the companion 10 coins.",
+        "afterPayday": "What it looks like by payday {date} if you spend the daily amount until then. Coming in is every income from today to {next}: the ones you are still waiting for (including before payday) and the recurring ones that repeat next month. Close the minus is how deep in the red you would be by payday without that income. The income first closes the minus, then the payments until {next}, and the rest is spread over the days from {date} to {next}.",
+        "week": "The week budget from Monday to Sunday: the daily amount times 7. What you save one day can be spent on another. Only everyday spending counts: no savings, bills or their categories, housing, utilities, loans, insurance, taxes and subscriptions, even when they are not marked as bills. The bars are the days of the week: green within, red over, grey no records or not yet.",
+        "untilPayday": "Whether your own money lasts until payday. It takes the money on the cards without the credit limit, adds income due before payday, subtracts bills before it and everyday spending at your usual pace: the last 14 days without bills, savings and large one-off purchases. Below are the nearest incomes and bills."
     },
     "report": {
         "title": "Financial report",
@@ -1722,17 +1722,7 @@
         "dayEmpty": "no records",
         "streak": "{days, plural, one {# day} other {# days}} in a row within the limit",
         "todayOver": "To stay out of the red by {date}, spend {cut} less on each of the next days",
-        "pace": "Spending pace",
         "paceEmpty": "Not enough records to work out the pace",
-        "paceOver": "{amount} a day over the {limit} limit",
-        "paceUnder": "{amount} a day under the {limit} limit",
-        "paceOnLimit": "Right on the {limit} limit",
-        "paceRunsOut": "At this pace the cards run dry on {date}, payday is {payday}",
-        "paceLeft": "At this pace {amount} is left by payday {date}, credit included",
-        "debt": "Getting out of debt",
-        "debtNone": "No credit card debt",
-        "debtProgress": "{passed} of {total, plural, one {# day} other {# days}} done",
-        "debtAfterPayday": "After the salary on {date} the minus is {amount}",
         "debtClosedOnPayday": "The salary on {date} closes the minus",
         "debtFreeBy": "Out of the red by {date} at {limit} a day",
         "debtNotFree": "At {limit} a day the minus does not go away, lower the amount",
@@ -1744,8 +1734,19 @@
         "cycleLeft": "For {days, plural, one {# day} other {# days}}",
         "lateIncome": "{count, plural, one {Income \"{title}\" was due on the {date}, but it is not marked} other {Several incomes are not marked, \"{title}\" was due on the {date}}}. If it came, mark it, if not, move the date, otherwise the numbers are off.",
         "lateIncomeAction": "Go to income",
-        "paceNone": "No spending in the last 2 weeks",
-        "paceLeftOwn": "At this pace {amount} is left by payday {date}"
+        "tomorrowAgain": "Tomorrow it is {limit} again",
+        "week": "This week",
+        "weekNoLimit": "Set a daily amount to see the week budget",
+        "weekSpent": "Spent {spent} of {budget}",
+        "weekOver": "The week is over by {amount}",
+        "weekPerDay": "{amount} a day, {days, plural, one {# day left} other {# days left}}",
+        "weekTop": "Most went to {category}, {amount}",
+        "untilPayday": "Until payday {date}",
+        "untilMonthEnd": "Until {date}",
+        "untilEnough": "Enough, {amount} to spare",
+        "untilShortCredit": "Short of {amount} of your own money, the credit card from {date}",
+        "untilShort": "Short of {amount} even with the credit card",
+        "untilPace": "At your usual pace of {amount} a day"
     },
     "dataExport": {
         "title": "Your data",

@@ -53,7 +53,11 @@ const moneyMoves = (scope: BudgetScope, months: number, today: Date): Move[] => 
     scope.bills.current
         .filter((bill) => !bill.checked)
         .forEach((bill) =>
-            moves.push({ date: later(bill.day ? dayInMonth(month, bill.day) : day), amount: -bill.amount }),
+            moves.push({
+                date: later(bill.day ? dayInMonth(month, bill.day) : day),
+                amount: -bill.amount,
+                title: bill.title,
+            }),
         );
 
     for (let step = 1; step <= months; step++) {
@@ -68,7 +72,7 @@ const moneyMoves = (scope: BudgetScope, months: number, today: Date): Move[] => 
             .forEach((income) =>
                 moves.push({ date: dayInMonth(target, income.day), amount: income.amount, title: income.title }),
             );
-        plan.forEach((bill) => moves.push({ date: billDate(bill, target), amount: -bill.amount }));
+        plan.forEach((bill) => moves.push({ date: billDate(bill, target), amount: -bill.amount, title: bill.title }));
     }
 
     return moves;
@@ -214,11 +218,13 @@ export const limitDays = ({
     limit,
     count = 7,
     today = new Date(),
+    counts = isFlexibleSpend,
 }: {
     transactions: CycleTransaction[];
     limit: number;
     count?: number;
     today?: Date;
+    counts?: (tx: CycleTransaction) => boolean;
 }) => {
     const day = dayjs(today).startOf("day");
     const byDay = new Map<string, { spent: number; logged: boolean }>();
@@ -228,7 +234,7 @@ export const limitDays = ({
         const key = dayjs(tx.date).format("YYYY-MM-DD");
         const entry = byDay.get(key) ?? { spent: 0, logged: false };
         byDay.set(key, {
-            spent: entry.spent + (isFlexibleSpend(tx) ? tx.value : 0),
+            spent: entry.spent + (counts(tx) ? tx.value : 0),
             logged: true,
         });
     });
@@ -253,4 +259,76 @@ export const limitDays = ({
     }
 
     return { days, streak };
+};
+
+export const upcomingMoves = (plan: DailyPlan, until: Dayjs, count = 3) =>
+    plan.moves
+        .filter((move) => !move.date.isBefore(plan.today) && !move.date.isAfter(until))
+        .sort((a, b) => a.date.valueOf() - b.date.valueOf() || b.amount - a.amount)
+        .slice(0, count);
+
+export type WeekDay = LimitDay & { future: boolean };
+
+export type WeekBudget = {
+    days: WeekDay[];
+    budget: number;
+    spent: number;
+    left: number;
+    daysLeft: number;
+    perDay: number;
+    top: { category: string; amount: number } | null;
+};
+
+const OBLIGATORY_CATEGORIES = ["essentials", "housing", "utilities", "credit", "insurance", "taxes", "subscriptions"];
+
+export const everydaySpend = (billCategories: string[] = []) => {
+    const obligatory = new Set([...OBLIGATORY_CATEGORIES, ...billCategories]);
+    return (tx: CycleTransaction) => isFlexibleSpend(tx) && !obligatory.has(tx.categorie);
+};
+
+export const weekBudget = ({
+    transactions,
+    limit,
+    billCategories = [],
+    today = new Date(),
+}: {
+    transactions: CycleTransaction[];
+    limit: number;
+    billCategories?: string[];
+    today?: Date;
+}): WeekBudget => {
+    const counts = everydaySpend(billCategories);
+    const day = dayjs(today).startOf("day");
+    const monday = day.subtract((day.day() + 6) % 7, "day");
+    const sunday = monday.add(6, "day").endOf("day");
+    const past = limitDays({ transactions, limit, count: day.diff(monday, "day") + 1, today, counts }).days;
+    const days: WeekDay[] = Array.from({ length: 7 }, (_, index) => {
+        const date = monday.add(index, "day");
+        const known = past[index];
+        return known ? { ...known, future: false } : { date, spent: 0, within: null, future: true };
+    });
+
+    const byCategory = new Map<string, number>();
+    transactions
+        .filter((tx) => counts(tx) && !dayjs(tx.date).isBefore(monday) && !dayjs(tx.date).isAfter(sunday))
+        .forEach((tx) => byCategory.set(tx.categorie, (byCategory.get(tx.categorie) ?? 0) + tx.value));
+    const top = [...byCategory.entries()].reduce<{ category: string; amount: number } | null>(
+        (best, [category, amount]) => (!best || amount > best.amount ? { category, amount } : best),
+        null,
+    );
+
+    const spent = roundMoney(days.reduce((total, item) => total + item.spent, 0));
+    const budget = roundMoney(limit * 7);
+    const left = roundMoney(budget - spent);
+    const daysLeft = 7 - day.diff(monday, "day");
+
+    return {
+        days,
+        budget,
+        spent,
+        left,
+        daysLeft,
+        perDay: roundMoney(Math.max(0, left) / daysLeft),
+        top: top ? { category: top.category, amount: roundMoney(top.amount) } : null,
+    };
 };

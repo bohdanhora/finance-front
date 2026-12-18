@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import dayjs, { Dayjs } from "dayjs";
+import { Dayjs } from "dayjs";
 
 import { twMerge } from "lib/tw";
 import { formatCurrency, formatSignedCurrency } from "lib/utils";
-import { LimitDay, NextCycle, PaceForecast, PaydayTarget } from "lib/daily-plan";
+import { Move, NextCycle, PaceForecast, PaydayTarget, WeekBudget, WeekDay } from "lib/daily-plan";
 import { StatCard } from "components/stat-card";
 
 type Money = (value: number) => React.ReactNode;
@@ -23,20 +22,21 @@ const Line = ({ label, value, className }: { label: string; value: string; class
     </span>
 );
 
-export const WeekStrip = ({ days, today }: { days: LimitDay[]; today: Dayjs }) => {
+export const WeekStrip = ({ days, today }: { days: WeekDay[]; today: Dayjs }) => {
     const t = useTranslations("budget");
     return (
         <span className="mt-2 flex items-center gap-1" aria-label={t("weekLabel")}>
             {days.map((day) => (
                 <span
                     key={day.date.valueOf()}
-                    title={`${day.date.format("DD.MM")} · ${
-                        day.within === null ? t("dayEmpty") : formatCurrency(day.spent)
+                    title={`${day.date.format("dd DD.MM")} · ${
+                        day.future ? "" : day.within === null ? t("dayEmpty") : formatCurrency(day.spent)
                     }`}
                     className={twMerge(
                         "h-1.5 flex-1 rounded-full",
-                        day.within === null ? "bg-wash" : day.within ? "bg-accent" : "bg-signal",
-                        day.date.isSame(today, "day") && "opacity-60",
+                        day.future || day.within === null ? "bg-wash" : day.within ? "bg-accent" : "bg-signal",
+                        day.future && "opacity-40",
+                        day.date.isSame(today, "day") && "ring-ink-faint ring-1",
                     )}
                 />
             ))}
@@ -44,171 +44,66 @@ export const WeekStrip = ({ days, today }: { days: LimitDay[]; today: Dayjs }) =
     );
 };
 
-export const PaceCard = ({
-    pace,
-    paceDays,
+export const WeekCard = ({
+    week,
     limit,
-    forecast,
-    withCredit,
-    payday,
-    symbol,
-    money,
-}: {
-    pace: number;
-    paceDays: number;
-    limit: number;
-    forecast: PaceForecast;
-    withCredit: boolean;
-    payday: Dayjs;
-    symbol: string;
-    money: Money;
-}) => {
-    const t = useTranslations("budget");
-    const tHints = useTranslations("hints");
-    const { plain } = useFormat(symbol);
-    const over = limit > 0 && pace > limit * 1.05;
-    const under = limit > 0 && pace < limit * 0.95;
-
-    return (
-        <StatCard
-            tone={over ? "signal" : undefined}
-            label={t("pace")}
-            hint={tHints("pace")}
-            value={money(paceDays === 0 ? 0 : pace)}
-            amount={paceDays === 0 || pace <= 0 ? undefined : pace}
-            secondary={
-                paceDays === 0 || pace <= 0 ? (
-                    <span className="block">{t(paceDays === 0 ? "paceEmpty" : "paceNone")}</span>
-                ) : (
-                    <>
-                        {limit > 0 && (
-                            <span className={twMerge("block", over && "text-signal", under && "text-good")}>
-                                {over
-                                    ? t("paceOver", { amount: plain(pace - limit), limit: plain(limit) })
-                                    : under
-                                      ? t("paceUnder", { amount: plain(limit - pace), limit: plain(limit) })
-                                      : t("paceOnLimit", { limit: plain(limit) })}
-                            </span>
-                        )}
-                        <span className={twMerge("block", forecast.runsOutOn && "text-signal")}>
-                            {forecast.runsOutOn
-                                ? t("paceRunsOut", {
-                                      date: forecast.runsOutOn.format("DD.MM"),
-                                      payday: payday.format("DD.MM"),
-                                  })
-                                : t(withCredit ? "paceLeft" : "paceLeftOwn", {
-                                      amount: plain(forecast.leftAtPayday),
-                                      date: payday.format("DD.MM"),
-                                  })}
-                        </span>
-                    </>
-                )
-            }
-        />
-    );
-};
-
-const PLAN_KEY = "finance:debt-plan";
-
-const readPlans = (): Record<string, string> => {
-    try {
-        const value = JSON.parse(window.localStorage.getItem(PLAN_KEY) ?? "{}");
-        return value && typeof value === "object" ? value : {};
-    } catch {
-        return {};
-    }
-};
-
-const writePlans = (plans: Record<string, string>) => {
-    try {
-        window.localStorage.setItem(PLAN_KEY, JSON.stringify(plans));
-    } catch {}
-};
-
-const usePlanStart = (scope: string, active: boolean, today: Dayjs) => {
-    const [plans] = useState(readPlans);
-    const stored = plans[scope];
-    const key = today.format("YYYY-MM-DD");
-
-    useEffect(() => {
-        const current = readPlans();
-        if (active && !current[scope]) writePlans({ ...current, [scope]: key });
-        if (!active && current[scope]) {
-            const rest = { ...current };
-            delete rest[scope];
-            writePlans(rest);
-        }
-    }, [active, scope, key]);
-
-    return active ? dayjs(stored ?? key).startOf("day") : null;
-};
-
-export const DebtCard = ({
-    scope,
-    debt,
-    minusAfterPayday,
-    payday,
-    free,
-    limit,
+    streak,
     today,
     symbol,
     money,
 }: {
-    scope: string;
-    debt: number;
-    minusAfterPayday: number;
-    payday: Dayjs;
-    free: PaydayTarget | null;
+    week: WeekBudget;
     limit: number;
+    streak: number;
     today: Dayjs;
     symbol: string;
     money: Money;
 }) => {
     const t = useTranslations("budget");
     const tHints = useTranslations("hints");
+    const tCategories = useTranslations("categories");
     const { plain } = useFormat(symbol);
-    const inDebt = debt > 0 || minusAfterPayday > 0;
-    const from = usePlanStart(scope, inDebt && free !== null, today);
-    const total = from && free ? Math.max(1, free.date.diff(from, "day")) : 0;
-    const passed = from ? Math.max(0, today.diff(from, "day")) : 0;
-    const share = total ? Math.min(passed / total, 1) : 0;
+    const over = week.left < 0;
+    const share = week.budget > 0 ? Math.min(week.spent / week.budget, 1) : 0;
 
     return (
         <StatCard
-            tone={inDebt ? "signal" : undefined}
-            label={t("debt")}
-            hint={tHints("debt")}
-            value={money(-debt)}
-            amount={-debt}
+            tone={over ? "signal" : undefined}
+            label={t("week")}
+            hint={tHints("week")}
+            value={money(limit > 0 ? week.left : -week.spent)}
+            amount={limit > 0 ? week.left : -week.spent}
             secondary={
-                !inDebt ? (
-                    <span className="text-good block">{t("debtNone")}</span>
+                limit <= 0 ? (
+                    <span className="block">{t("weekNoLimit")}</span>
                 ) : (
                     <>
-                        {free && (
-                            <>
-                                <span className="bg-wash mt-1 block h-1.5 overflow-hidden rounded-full">
-                                    <span
-                                        className="bg-accent block h-full rounded-full"
-                                        style={{ width: `${share * 100}%` }}
-                                    />
-                                </span>
-                                <span className="mt-1.5 block">{t("debtProgress", { passed, total })}</span>
-                            </>
+                        <span className="bg-wash mt-1 block h-1.5 overflow-hidden rounded-full">
+                            <span
+                                className={twMerge("block h-full rounded-full", over ? "bg-signal" : "bg-accent")}
+                                style={{ width: `${share * 100}%` }}
+                            />
+                        </span>
+                        <span className={twMerge("mt-1.5 block", over && "text-signal")}>
+                            {t("weekSpent", { spent: plain(week.spent), budget: plain(week.budget) })}
+                        </span>
+                        <span className={twMerge("block", over ? "text-signal" : "text-ink-muted")}>
+                            {over
+                                ? t("weekOver", { amount: plain(-week.left) })
+                                : t("weekPerDay", { amount: plain(week.perDay), days: week.daysLeft })}
+                        </span>
+                        {week.top && (
+                            <span className="block">
+                                {t("weekTop", {
+                                    category: tCategories.has(week.top.category)
+                                        ? tCategories(week.top.category)
+                                        : week.top.category,
+                                    amount: plain(week.top.amount),
+                                })}
+                            </span>
                         )}
-                        <span className="block">
-                            {minusAfterPayday > 0
-                                ? t("debtAfterPayday", {
-                                      date: payday.format("DD.MM"),
-                                      amount: plain(minusAfterPayday),
-                                  })
-                                : t("debtClosedOnPayday", { date: payday.format("DD.MM") })}
-                        </span>
-                        <span className={twMerge("block", free ? "text-good" : "text-signal")}>
-                            {free
-                                ? t("debtFreeBy", { date: free.date.format("DD.MM"), limit: plain(limit) })
-                                : t("debtNotFree", { limit: plain(limit) })}
-                        </span>
+                        <WeekStrip days={week.days} today={today} />
+                        {streak > 0 && <span className="text-good mt-1 block">{t("streak", { days: streak })}</span>}
                     </>
                 )
             }
@@ -216,7 +111,91 @@ export const DebtCard = ({
     );
 };
 
-export const NextCycleCard = ({ cycle, symbol, money }: { cycle: NextCycle; symbol: string; money: Money }) => {
+export const UntilPaydayCard = ({
+    payday,
+    anchored,
+    forecast,
+    pace,
+    paceDays,
+    creditLeft,
+    events,
+    symbol,
+    money,
+}: {
+    payday: Dayjs;
+    anchored: boolean;
+    forecast: PaceForecast;
+    pace: number;
+    paceDays: number;
+    creditLeft: number;
+    events: Move[];
+    symbol: string;
+    money: Money;
+}) => {
+    const t = useTranslations("budget");
+    const tHints = useTranslations("hints");
+    const { plain, signed } = useFormat(symbol);
+    const margin = forecast.leftAtPayday;
+    const short = margin < 0;
+    const covered = short && creditLeft >= -margin;
+
+    return (
+        <StatCard
+            tone={short ? (covered ? "warn" : "signal") : "accent"}
+            label={t(anchored ? "untilPayday" : "untilMonthEnd", { date: payday.format("DD.MM") })}
+            hint={tHints("untilPayday")}
+            value={money(margin)}
+            amount={margin}
+            secondary={
+                <>
+                    <span className={twMerge("block", short ? (covered ? "text-warn" : "text-signal") : "text-good")}>
+                        {!short
+                            ? t("untilEnough", { amount: plain(margin) })
+                            : covered
+                              ? t("untilShortCredit", {
+                                    amount: plain(-margin),
+                                    date: forecast.runsOutOn?.format("DD.MM") ?? "",
+                                })
+                              : t("untilShort", { amount: plain(-margin - creditLeft) })}
+                    </span>
+                    <span className="text-ink-muted block">
+                        {paceDays === 0 || pace <= 0 ? t("paceEmpty") : t("untilPace", { amount: plain(pace) })}
+                    </span>
+                    {events.length > 0 && (
+                        <span className="mt-1 flex flex-col gap-0.5">
+                            {events.map((event, index) => (
+                                <Line
+                                    key={`${event.date.valueOf()}-${index}`}
+                                    label={`${event.date.format("DD.MM")} ${event.title ?? ""}`}
+                                    value={signed(event.amount)}
+                                    className={event.amount > 0 ? "text-good" : undefined}
+                                />
+                            ))}
+                        </span>
+                    )}
+                </>
+            }
+        />
+    );
+};
+
+export const NextCycleCard = ({
+    cycle,
+    debt,
+    minusAfterPayday,
+    free,
+    limit,
+    symbol,
+    money,
+}: {
+    cycle: NextCycle;
+    debt: number;
+    minusAfterPayday: number;
+    free: PaydayTarget | null;
+    limit: number;
+    symbol: string;
+    money: Money;
+}) => {
     const t = useTranslations("budget");
     const tHints = useTranslations("hints");
     const { plain, signed } = useFormat(symbol);
@@ -257,6 +236,20 @@ export const NextCycleCard = ({ cycle, symbol, money }: { cycle: NextCycle; symb
                         value={signed(cycle.left)}
                         className={twMerge("text-ink", cycle.left < 0 && "text-signal")}
                     />
+                    {(debt > 0 || minusAfterPayday > 0) && (
+                        <span
+                            className={twMerge(
+                                "mt-1 block",
+                                minusAfterPayday > 0 ? (free ? "text-ink-muted" : "text-signal") : "text-good",
+                            )}
+                        >
+                            {minusAfterPayday > 0
+                                ? free
+                                    ? t("debtFreeBy", { date: free.date.format("DD.MM"), limit: plain(limit) })
+                                    : t("debtNotFree", { limit: plain(limit) })
+                                : t("debtClosedOnPayday", { date: cycle.from.format("DD.MM") })}
+                        </span>
+                    )}
                 </span>
             }
         />
