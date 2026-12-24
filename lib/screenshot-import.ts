@@ -246,6 +246,17 @@ export const operationDate = (row: Pick<ScannedOperation, "date" | "time">) => {
     return new Date(year, month - 1, day, hours, minutes);
 };
 
+export const savingOrder = <Row extends Pick<ScannedOperation, "type" | "date" | "time">>(rows: Row[]): Row[] =>
+    rows
+        .map((row, index) => ({ row, index, time: operationDate(row).getTime() }))
+        .sort(
+            (a, b) =>
+                Number(b.row.type === "income") - Number(a.row.type === "income") ||
+                a.time - b.time ||
+                b.index - a.index,
+        )
+        .map(({ row }) => row);
+
 export type MerchantMemory = Record<string, { description: string; category: string }>;
 
 export const MERCHANT_MEMORY_KEY = "finance:merchant-memory";

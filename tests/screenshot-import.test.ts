@@ -12,6 +12,7 @@ import {
     matchExisting,
     operationDate,
     parseScan,
+    savingOrder,
     screenshotGroups,
 } from "../lib/screenshot-import";
 
@@ -359,4 +360,21 @@ test("a corrected name and category come back on the next import", () => {
     assert.equal(again.category, "other");
     assert.equal(again.remembered, true);
     assert.deepEqual(parseMemory("[1]"), {});
+});
+
+test("top-ups are saved before spending, each from the oldest to the newest", () => {
+    const row = (id: string, type: "income" | "expense", date: string, time = "") => ({ id, type, date, time });
+    const rows = [
+        row("newest", "expense", "2026-12-24", "18:00"),
+        row("late top-up", "income", "2026-12-24", "17:00"),
+        row("untimed upper", "expense", "2026-12-23"),
+        row("untimed lower", "expense", "2026-12-23"),
+        row("early top-up", "income", "2026-12-22", "10:00"),
+        row("oldest", "expense", "2026-12-22", "09:00"),
+    ];
+    assert.deepEqual(
+        savingOrder(rows).map((item) => item.id),
+        ["early top-up", "late top-up", "oldest", "untimed lower", "untimed upper", "newest"],
+    );
+    assert.equal(rows[0].id, "newest");
 });

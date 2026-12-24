@@ -42,6 +42,7 @@ import {
     MerchantMemory,
     operationDate,
     parseMemory,
+    savingOrder,
     screenshotGroups,
 } from "lib/screenshot-import";
 import { twMerge } from "lib/tw";
@@ -170,7 +171,7 @@ export const ScreenshotImportDialog = () => {
         const store = useStore.getState();
         writeMemory(learnMerchants(readMemory(), chosen));
         try {
-            for (const row of chosen) {
+            for (const row of savingOrder(chosen)) {
                 const result = await submit({
                     transactionType: row.type === "income" ? TransactionEnum.INCOME : TransactionEnum.EXPENSE,
                     id: uuidv4(),
