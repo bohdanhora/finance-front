@@ -26,6 +26,7 @@ import { Label } from "components/ui/label";
 import { CARD_SKIN_ORDER } from "lib/card-skins";
 import { readCardCover } from "lib/card-cover";
 import { balanceFromParts, creditLimitOf, isCreditCard } from "lib/cards";
+import { transferLimitOf, transferLimitStatus } from "lib/transfer-limit";
 import { getCurrencySymbol } from "lib/currency";
 import { formatCurrency, formatSignedCurrency, handleDecimalInputChange } from "lib/utils";
 import useStore from "store/general";
@@ -35,6 +36,7 @@ import { Hint } from "components/hint";
 export const CardDialog = ({ card, trigger }: { card?: Card; trigger: ReactNode }) => {
     const t = useTranslations("cards");
     const cards = useStore((state) => state.cards);
+    const transactions = useStore((state) => state.transactions);
     const setSelectedCardId = useStore((state) => state.setSelectedCardId);
     const symbol = getCurrencySymbol(useStore((state) => state.userCurrency));
     const cardName = useCardName();
@@ -54,6 +56,7 @@ export const CardDialog = ({ card, trigger }: { card?: Card; trigger: ReactNode 
     const [isCredit, setIsCredit] = useState(false);
     const [personal, setPersonal] = useState(false);
     const [limit, setLimit] = useState("");
+    const [transferLimit, setTransferLimit] = useState("");
     const [debt, setDebt] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [moveTo, setMoveTo] = useState("");
@@ -65,6 +68,10 @@ export const CardDialog = ({ card, trigger }: { card?: Card; trigger: ReactNode 
     const busy = createCard.isPending || updateCard.isPending || reorderCards.isPending || deleteCard.isPending;
     const previewName = name.trim() || cardName({ name: "", skin });
     const creditLimit = isCredit ? Number(limit) || 0 : 0;
+    const monthlyTransfers = Number(transferLimit) || 0;
+    const transfersLeft = card
+        ? transferLimitStatus({ ...card, skin, transferLimit: monthlyTransfers }, transactions, cards)?.left
+        : monthlyTransfers || undefined;
     const startDebt = isCredit ? Number(debt) || 0 : 0;
     const startBalance = balanceFromParts(Number(balance) || 0, startDebt);
 
@@ -78,6 +85,7 @@ export const CardDialog = ({ card, trigger }: { card?: Card; trigger: ReactNode 
             setIsCredit(card ? isCreditCard(card) : false);
             setPersonal(Boolean(card?.personal));
             setLimit(card && isCreditCard(card) ? String(creditLimitOf(card)) : "");
+            setTransferLimit(card && transferLimitOf(card) > 0 ? String(transferLimitOf(card)) : "");
             setError(null);
             setMoveTo(others[0]?.id ?? "");
             setConfirmDelete(false);
@@ -103,6 +111,7 @@ export const CardDialog = ({ card, trigger }: { card?: Card; trigger: ReactNode 
                     skin,
                     creditLimit,
                     personal,
+                    ...(monthlyTransfers !== transferLimitOf(card) ? { transferLimit: monthlyTransfers } : {}),
                     ...(cover !== (card.cover ?? null) ? { cover } : {}),
                 });
                 toast.success(t("savedToast"));
@@ -112,6 +121,7 @@ export const CardDialog = ({ card, trigger }: { card?: Card; trigger: ReactNode 
                     skin,
                     balance: startBalance,
                     creditLimit,
+                    ...(monthlyTransfers > 0 ? { transferLimit: monthlyTransfers } : {}),
                     ...(personal ? { personal } : {}),
                     ...(cover ? { cover } : {}),
                 });
@@ -184,6 +194,7 @@ export const CardDialog = ({ card, trigger }: { card?: Card; trigger: ReactNode 
                             name={previewName}
                             balance={card ? card.balance : startBalance}
                             creditLimit={creditLimit}
+                            transfersLeft={transfersLeft}
                             symbol={symbol}
                             cover={cover ?? undefined}
                             personal={personal}
@@ -314,6 +325,20 @@ export const CardDialog = ({ card, trigger }: { card?: Card; trigger: ReactNode 
                             </div>
                         )}
                         {error && <p className="text-sm text-signal">{error}</p>}
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                        <div className="flex items-center gap-1.5">
+                            <Label htmlFor="card-transfer-limit">{t("transferLimit")}</Label>
+                            <Hint text={t("transferLimitHint")} />
+                        </div>
+                        <Input
+                            id="card-transfer-limit"
+                            inputMode="decimal"
+                            placeholder={t("transferLimitPlaceholder")}
+                            value={transferLimit}
+                            onChange={handleDecimalInputChange(setTransferLimit)}
+                        />
                     </div>
 
                     {!editing && (

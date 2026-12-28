@@ -43,6 +43,7 @@ import { DateObjectPicker } from "components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "components/ui/select";
 import { SavingsStorage } from "types/transactions";
 import { CardSelect } from "components/cards/card-select";
+import { TransferLimitNote } from "components/cards/transfer-limit-note";
 import { availableOnCard, defaultCardId, spendableOnCard } from "lib/cards";
 import { Hint } from "components/hint";
 
@@ -99,6 +100,7 @@ export const ExpenseDialogComponent = () => {
     const selectedCategory = useWatch({ control: form.control, name: "categories" });
     const savingsCurrency = useWatch({ control: form.control, name: "savingsCurrency" });
     const savingsRate = useWatch({ control: form.control, name: "savingsRate" });
+    const selectedDate = useWatch({ control: form.control, name: "date" });
     const value = Number(useWatch({ control: form.control, name: "value" })) || 0;
 
     const currentRate = savingsCurrency === userCurrency ? 1 : getExchangeRate(savingsCurrency, userCurrency, rates);
@@ -226,6 +228,9 @@ export const ExpenseDialogComponent = () => {
                                 </FormItem>
                             )}
                         />
+                        {selectedCategory === "transfers" && (
+                            <TransferLimitNote cardId={cardId} amount={value} date={selectedDate} />
+                        )}
                         {selectedCategory === "savings" && (
                             <div className="border-accent space-y-3 border-l-2 pl-4">
                                 <p className="label text-accent flex items-center gap-2">

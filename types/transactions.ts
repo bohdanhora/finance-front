@@ -107,6 +107,7 @@ export type Card = {
     skin: CardSkin;
     balance: number;
     creditLimit?: number;
+    transferLimit?: number;
     cover?: string;
     personal?: boolean;
     createdAt: string;
@@ -125,6 +126,7 @@ export type CreateCardPayload = {
     skin: CardSkin;
     balance?: number;
     creditLimit?: number;
+    transferLimit?: number;
     cover?: string;
     personal?: boolean;
 };
@@ -134,6 +136,7 @@ export type UpdateCardPayload = {
     name?: string;
     skin?: CardSkin;
     creditLimit?: number;
+    transferLimit?: number;
     cover?: string | null;
     personal?: boolean;
 };

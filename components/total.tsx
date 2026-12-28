@@ -12,6 +12,7 @@ import { ExpenseDialogComponent } from "./dialogs/expense";
 import { SetTotalDialog } from "./dialogs/set-new-total";
 import { getCurrencySymbol } from "lib/currency";
 import { ALL_CARDS, balanceForFilter, cardsForFilter, creditSummary, findCardById, resolveCardFilter } from "lib/cards";
+import { transferLimitStatus } from "lib/transfer-limit";
 import { formatCurrency, formatSignedCurrency } from "lib/utils";
 import { twMerge } from "lib/tw";
 import { Hint } from "./hint";
@@ -54,6 +55,7 @@ export const Total = () => {
     const conversionRate = conversionCurrency === CURRENCY.EUR ? bankStore.eur?.rateBuy : bankStore.usd?.rateBuy;
     const converted = conversionRate && balance > 0 ? balance / conversionRate : null;
     const credit = creditSummary(cardsForFilter(active, store.cards));
+    const transfers = selectedCard ? transferLimitStatus(selectedCard, store.transactions, store.cards) : null;
     const symbol = getCurrencySymbol(userCurrency);
     const label =
         active === ALL_CARDS && store.cards.length > 1
@@ -109,7 +111,7 @@ export const Total = () => {
                         <AmountDelta key={active} value={balance} symbol={symbol} className="font-mono text-xs" />
                     </div>
 
-                    {(showConverted || credit.hasCredit) && (
+                    {(showConverted || credit.hasCredit || transfers) && (
                         <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-3">
                             {showConverted && (
                                 <Fact label={t("approx")}>
@@ -141,6 +143,20 @@ export const Total = () => {
                                         {formatCurrency(credit.creditLeft)} {symbol}
                                     </Fact>
                                 </>
+                            )}
+                            {transfers && (
+                                <Fact
+                                    label={
+                                        <>
+                                            {tCards("transfersThisMonth")}
+                                            <Hint text={tCards("transferLimitHint")} />
+                                        </>
+                                    }
+                                >
+                                    <span className={transfers.left === 0 ? "text-signal" : undefined}>
+                                        {formatCurrency(transfers.used)} / {formatCurrency(transfers.limit)} {symbol}
+                                    </span>
+                                </Fact>
                             )}
                         </dl>
                     )}

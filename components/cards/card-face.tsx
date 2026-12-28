@@ -30,6 +30,7 @@ export const CardFace = ({
     name,
     balance,
     creditLimit = 0,
+    transfersLeft,
     symbol,
     cover,
     className,
@@ -41,6 +42,7 @@ export const CardFace = ({
     name: string;
     balance?: number;
     creditLimit?: number;
+    transfersLeft?: number;
     symbol?: string;
     cover?: string;
     className?: string;
@@ -127,6 +129,13 @@ export const CardFace = ({
                                       amount: `${formatCurrency(-balance)} / ${formatCurrency(creditLimit)}`,
                                   })
                                 : t("limitOnFace", { amount: formatCurrency(creditLimit) })}
+                        </p>
+                    )}
+                    {transfersLeft !== undefined && !compact && (
+                        <p className="mt-0.5 font-mono text-3xs leading-snug break-words text-white/75 tabular-nums">
+                            {transfersLeft > 0
+                                ? t("transfersOnFace", { amount: formatCurrency(transfersLeft) })
+                                : t("transfersOnFaceNone")}
                         </p>
                     )}
                 </div>

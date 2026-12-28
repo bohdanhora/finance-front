@@ -9,6 +9,7 @@ import { toast } from "react-toastify";
 import { useCardTransfer } from "api/cards";
 import { useCardName } from "components/cards/card-face";
 import { CardSelect } from "components/cards/card-select";
+import { TransferLimitNote } from "components/cards/transfer-limit-note";
 import { Button } from "components/ui/button";
 import {
     Dialog,
@@ -150,6 +151,7 @@ export const TransferDialog = () => {
                                 setError(null);
                             })}
                         />
+                        <TransferLimitNote cardId={from} toCardId={to} amount={Number(amount) || 0} date={date} />
                     </div>
 
                     <div className="flex flex-col gap-2">

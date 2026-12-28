@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import {
@@ -31,6 +31,7 @@ import { AnimatedMoney } from "components/animated-number";
 import { CardDialog } from "components/cards/card-dialog";
 import { CardFace, useCardName } from "components/cards/card-face";
 import { ALL_CARDS, creditLimitOf, resolveCardFilter } from "lib/cards";
+import { transferLimitStatus } from "lib/transfer-limit";
 import { formatSignedCurrency } from "lib/utils";
 import { getCurrencySymbol } from "lib/currency";
 import { useReorderCards } from "api/cards";
@@ -81,6 +82,7 @@ const SortableCard = ({
 export const CardSwitcher = () => {
     const t = useTranslations("cards");
     const cards = useStore((state) => state.cards);
+    const transactions = useStore((state) => state.transactions);
     const totalAmount = useStore((state) => state.totalAmount);
     const selectedCardId = useStore((state) => state.selectedCardId);
     const setSelectedCardId = useStore((state) => state.setSelectedCardId);
@@ -169,6 +171,11 @@ export const CardSwitcher = () => {
             { onError: () => setCards(previous) },
         );
     };
+
+    const transfersLeft = useMemo(
+        () => new Map(cards.map((card) => [card.id, transferLimitStatus(card, transactions, cards)?.left])),
+        [cards, transactions],
+    );
 
     const active = resolveCardFilter(selectedCardId, cards);
     const showAll = cards.length > 1;
@@ -270,6 +277,7 @@ export const CardSwitcher = () => {
                                         name={cardName(card)}
                                         balance={card.balance}
                                         creditLimit={creditLimitOf(card)}
+                                        transfersLeft={transfersLeft.get(card.id)}
                                         symbol={symbol}
                                         cover={card.cover}
                                         personal={card.personal}
@@ -288,6 +296,7 @@ export const CardSwitcher = () => {
                                             name={cardName(draggedCard)}
                                             balance={draggedCard.balance}
                                             creditLimit={creditLimitOf(draggedCard)}
+                                            transfersLeft={transfersLeft.get(draggedCard.id)}
                                             symbol={symbol}
                                             cover={draggedCard.cover}
                                             personal={draggedCard.personal}

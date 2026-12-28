@@ -104,6 +104,27 @@ test("splits own money from credit card debt", () => {
     assert.match(snapshot, /Unused credit limit 31800.00 is not part of safe to spend/);
 });
 
+test("tells how much of the monthly transfer limit is left", () => {
+    const snapshot = buildAccountSnapshot(
+        input({
+            cards: [
+                { id: "a", name: "Mine", balance: 20000, transferLimit: 5000, createdAt: "2026-01-01" },
+                { id: "b", name: "Other", balance: 100, createdAt: "2026-01-01" },
+            ],
+            transactions: [
+                transaction({ id: "1", value: 1200, date: "2026-09-02", categorie: "transfers", cardId: "a" }),
+                transaction({ id: "2", value: 900, date: "2026-08-30", categorie: "transfers", cardId: "a" }),
+            ],
+        }),
+    );
+
+    assert.match(
+        snapshot,
+        /- Mine: balance 20000\.00, monthly outgoing transfer limit 5000\.00, used 1200\.00, left 3800\.00/,
+    );
+    assert.match(snapshot, /- Other: balance 100\.00$/m);
+});
+
 test("summarises every month of the history", () => {
     const snapshot = buildAccountSnapshot(
         input({

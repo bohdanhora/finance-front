@@ -7,6 +7,7 @@ import { summarizeEssentials, summarizeExpectedIncomes } from "../month-plan";
 import { ALL_SCOPE, payCycleOf, SafeToSpend, safeToSpend, scopeBudget } from "../pay-cycle";
 import { cushionOf, limitsInCycle, subscriptionsOf } from "../health";
 import { roundMoney } from "../money";
+import { transferLimitStatus } from "../transfer-limit";
 import {
     Card,
     EssentialType,
@@ -52,7 +53,7 @@ export type AssistantBankContext = {
 };
 
 export type AssistantCard = Pick<Card, "id" | "name" | "balance"> &
-    Partial<Pick<Card, "creditLimit" | "personal" | "createdAt">>;
+    Partial<Pick<Card, "creditLimit" | "transferLimit" | "skin" | "personal" | "createdAt">>;
 
 export type AssistantContextInput = {
     today?: Date;
@@ -139,10 +140,14 @@ const cardsBlock = (input: AssistantContextInput) => {
         `Own money on cards: ${money(own)}${debt > 0 ? `, credit card debt: ${money(debt)}` : ""}`,
         ...cards.map((card) => {
             const limit = card.creditLimit ?? 0;
+            const transfers = transferLimitStatus(card, input.transactions, cards, input.today);
             const parts = [
                 limit > 0
                     ? `credit card, limit ${money(limit)}, ${card.balance < 0 ? `debt ${money(-card.balance)}, credit left ${money(limit + card.balance)}` : `own money ${money(card.balance)}, no debt`}`
                     : `balance ${money(card.balance)}`,
+                transfers
+                    ? `monthly outgoing transfer limit ${money(transfers.limit)}, used ${money(transfers.used)}, left ${money(transfers.left)}`
+                    : "",
                 card.personal ? "personal" : "",
             ].filter(Boolean);
             return `- ${cardLabel(cards, card.id)}: ${parts.join(", ")}`;
