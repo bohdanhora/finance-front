@@ -43,7 +43,8 @@ import { DateObjectPicker } from "components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "components/ui/select";
 import { SavingsStorage } from "types/transactions";
 import { CardSelect } from "components/cards/card-select";
-import { TransferLimitNote } from "components/cards/transfer-limit-note";
+import { TransferLimitField } from "components/cards/transfer-limit-field";
+import { expenseCountsTowardsLimit } from "lib/transfer-limit";
 import { availableOnCard, defaultCardId, spendableOnCard } from "lib/cards";
 import { Hint } from "components/hint";
 
@@ -60,6 +61,7 @@ export const ExpenseDialogComponent = () => {
 
     const [open, setOpen] = useState(false);
     const [cardId, setCardId] = useState("");
+    const [limitChoice, setLimitChoice] = useState<boolean | null>(null);
     const cardBalance = spendableOnCard(store.cards, cardId, store.totalAmount);
 
     const rates = useMemo(() => ({ usdToUah, eurToUah }), [eurToUah, usdToUah]);
@@ -95,6 +97,7 @@ export const ExpenseDialogComponent = () => {
 
     const resetForm = () => {
         form.reset(getEmptyValues());
+        setLimitChoice(null);
     };
 
     const selectedCategory = useWatch({ control: form.control, name: "categories" });
@@ -130,6 +133,7 @@ export const ExpenseDialogComponent = () => {
             savingsCurrency: isSavings ? values.savingsCurrency : undefined,
             savingsAmount: convertedAmount,
             cardId: cardId || undefined,
+            countsTransferLimit: limitChoice ?? undefined,
         };
 
         try {
@@ -228,9 +232,13 @@ export const ExpenseDialogComponent = () => {
                                 </FormItem>
                             )}
                         />
-                        {selectedCategory === "transfers" && (
-                            <TransferLimitNote cardId={cardId} amount={value} date={selectedDate} />
-                        )}
+                        <TransferLimitField
+                            cardId={cardId}
+                            amount={value}
+                            date={selectedDate}
+                            checked={expenseCountsTowardsLimit(selectedCategory, limitChoice)}
+                            onChange={setLimitChoice}
+                        />
                         {selectedCategory === "savings" && (
                             <div className="border-accent space-y-3 border-l-2 pl-4">
                                 <p className="label text-accent flex items-center gap-2">

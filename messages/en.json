@@ -1280,10 +1280,12 @@
         "personalBadge": "Personal",
         "transferLimit": "Monthly transfer limit",
         "transferLimitPlaceholder": "No limit",
-        "transferLimitHint": "How much the bank lets you send from this card per calendar month. It starts again on the 1st. Counts expenses in the Transfers category and transfers to your cards in other banks.",
+        "transferLimitHint": "How much the bank lets you send from this card per calendar month. It starts again on the 1st. Counts expenses in the Transfers category, other expenses you tick, and transfers to your cards in other banks.",
         "transfersThisMonth": "Transfers this month",
         "transfersOnFace": "transfers left {amount}",
         "transfersOnFaceNone": "transfer limit used up",
+        "countsTransferLimit": "Counts towards the transfer limit",
+        "countsTransferLimitHint": "Tick it if you paid by sending money to someone's card, for example a gift. It is on by default for the Transfers category.",
         "transferLimitNote": "Transfer limit: {left} of {limit} left this month.",
         "transferLimitOver": "Over the monthly transfer limit by {amount}. The bank may decline it."
     },

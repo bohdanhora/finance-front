@@ -15,11 +15,13 @@ export const TransferLimitNote = ({
     toCardId,
     amount,
     date,
+    excludeId,
 }: {
     cardId: string;
     toCardId?: string;
     amount: number;
     date?: Date;
+    excludeId?: string;
 }) => {
     const t = useTranslations("cards");
     const cards = useStore((state) => state.cards);
@@ -29,7 +31,12 @@ export const TransferLimitNote = ({
     const card = findCardById(cards, cardId) ?? cards[0];
     if (!card || isSameBank(card, findCardById(cards, toCardId) ?? undefined)) return null;
 
-    const status = transferLimitStatus(card, transactions, cards, date);
+    const status = transferLimitStatus(
+        card,
+        excludeId ? transactions.filter((item) => item.id !== excludeId) : transactions,
+        cards,
+        date,
+    );
     if (!status) return null;
 
     const over = roundMoney(status.used + amount - status.limit);

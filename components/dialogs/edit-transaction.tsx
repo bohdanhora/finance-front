@@ -34,11 +34,14 @@ import useBankStore from "store/bank";
 import useStore from "store/general";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "components/ui/select";
 import { CardSelect } from "components/cards/card-select";
+import { TransferLimitField } from "components/cards/transfer-limit-field";
 import { cardIdOf } from "lib/cards";
+import { expenseCountsTowardsLimit } from "lib/transfer-limit";
 
 export type EditTransactionValues = z.infer<ReturnType<typeof editTransactionFormSchema>> & {
     savingsAmount?: number;
     cardId?: string;
+    countsTransferLimit?: boolean;
 };
 
 const getEmptyTransactionValues = (currency: CURRENCY) => ({
@@ -66,6 +69,7 @@ export const EditTransactionDialog = ({ transaction, open, onOpenChange, onSubmi
     const eurToUah = useBankStore((state) => state.eur?.rateBuy ?? 0);
     const validationMessages = useValidationMessages();
     const [cardId, setCardId] = useState("");
+    const [limitChoice, setLimitChoice] = useState<boolean | null>(null);
     const cardSyncKey = open ? `${transaction?.id ?? ""}` : null;
     const [syncedCardKey, setSyncedCardKey] = useState<string | null>(null);
 
@@ -83,6 +87,7 @@ export const EditTransactionDialog = ({ transaction, open, onOpenChange, onSubmi
     const selectedCategory = useWatch({ control: form.control, name: "categories" });
     const savingsCurrency = useWatch({ control: form.control, name: "savingsCurrency" });
     const savingsRate = useWatch({ control: form.control, name: "savingsRate" });
+    const selectedDate = useWatch({ control: form.control, name: "date" });
     const value = Number(useWatch({ control: form.control, name: "value" })) || 0;
 
     const isSavingsExpense = selectedCategory === "savings" && transaction?.transactionType === TransactionEnum.EXPENSE;
@@ -93,7 +98,10 @@ export const EditTransactionDialog = ({ transaction, open, onOpenChange, onSubmi
 
     if (syncedCardKey !== cardSyncKey) {
         setSyncedCardKey(cardSyncKey);
-        if (open) setCardId(transaction ? (cardIdOf(transaction, cards) ?? "") : "");
+        if (open) {
+            setCardId(transaction ? (cardIdOf(transaction, cards) ?? "") : "");
+            setLimitChoice(transaction?.countsTransferLimit ?? null);
+        }
     }
 
     useEffect(() => {
@@ -132,6 +140,7 @@ export const EditTransactionDialog = ({ transaction, open, onOpenChange, onSubmi
             ...data,
             savingsAmount: converts ? roundMoney(Number(data.value) / enteredRate) : undefined,
             cardId: cardId || undefined,
+            countsTransferLimit: limitChoice ?? undefined,
         });
         form.reset(getEmptyTransactionValues(userCurrency));
         onOpenChange(false);
@@ -185,6 +194,17 @@ export const EditTransactionDialog = ({ transaction, open, onOpenChange, onSubmi
                                 </FormItem>
                             )}
                         />
+
+                        {transaction?.transactionType === TransactionEnum.EXPENSE && (
+                            <TransferLimitField
+                                cardId={cardId}
+                                amount={value}
+                                date={selectedDate}
+                                excludeId={transaction.id}
+                                checked={expenseCountsTowardsLimit(selectedCategory, limitChoice)}
+                                onChange={setLimitChoice}
+                            />
+                        )}
 
                         {isSavingsExpense && (
                             <div className="space-y-3 border border-accent bg-accent-wash p-4">

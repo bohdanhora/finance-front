@@ -692,6 +692,7 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
                         savingsCurrency: data.categories === "savings" ? data.savingsCurrency : undefined,
                         savingsAmount: data.savingsAmount,
                         cardId: data.cardId,
+                        countsTransferLimit: data.countsTransferLimit,
                     };
 
                     const res = await updateTransaction(payload);

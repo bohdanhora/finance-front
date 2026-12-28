@@ -62,3 +62,13 @@ test("never goes below zero and stays silent without a limit", () => {
     assert.equal(transferLimitStatus(pumb, [move(1500, "pumb", "black")], cards, today)?.left, 0);
     assert.equal(transferLimitStatus(white, [], cards, today), null);
 });
+
+test("a tick on the expense decides over its category", () => {
+    const history = [
+        tx(100, { categorie: "gifts", countsTransferLimit: true }),
+        tx(20, { categorie: "gifts" }),
+        tx(3, { countsTransferLimit: false }),
+        tx(4, {}),
+    ];
+    assert.equal(transferLimitStatus(black, history, cards, today)?.used, 104);
+});

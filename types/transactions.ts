@@ -186,6 +186,7 @@ export type TransactionType = {
     essential?: boolean;
     cardId?: string;
     toCardId?: string;
+    countsTransferLimit?: boolean;
     source?: "monobank";
 };
 
@@ -295,6 +296,7 @@ export type NewTransactionPaymentsPayload = {
     savingsCurrency?: CURRENCY;
     savingsAmount?: number;
     cardId?: string;
+    countsTransferLimit?: boolean;
 };
 
 export type NewTransactionResponseType = {
@@ -514,6 +516,7 @@ export type UpdateTransactionPayload = {
     savingsCurrency?: CURRENCY;
     savingsAmount?: number;
     cardId?: string;
+    countsTransferLimit?: boolean;
 };
 
 export type UpdateTransactionResponseType = {
