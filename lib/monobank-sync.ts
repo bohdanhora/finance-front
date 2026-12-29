@@ -26,6 +26,7 @@ export type SyncTransaction = ExistingOperation & {
     toCardId?: string;
     source?: string;
     bankId?: string;
+    bankPairId?: string;
 };
 
 export type MissedOperation = {
@@ -127,6 +128,21 @@ export const guessLinks = (
     return result;
 };
 
+export const MERGED_WITH_BANK = "Transaction already came from the bank";
+
+export const cardsKeptByBank = <T extends { id: string; balance: number }>(
+    transaction: Pick<SyncTransaction, "cardId" | "toCardId" | "source" | "bankId"> | undefined,
+    before: T[],
+    after: T[],
+): T[] => {
+    if (!transaction?.source && !transaction?.bankId) return [];
+    const touched = [transaction.cardId, transaction.toCardId];
+    return after.filter(
+        (card) =>
+            touched.includes(card.id) && before.some((item) => item.id === card.id && item.balance === card.balance),
+    );
+};
+
 export const MISSED_DAYS = 7;
 
 export const missedOperations = (
@@ -139,7 +155,10 @@ export const missedOperations = (
 ): MissedOperation[] => {
     const since = now.getTime() / 1000 - MISSED_DAYS * 24 * 60 * 60;
     const known = new Set(
-        transactions.flatMap((item) => [item.id, item.bankId ? `mono-${item.bankId}` : ""]).filter(Boolean),
+        transactions.flatMap((item) => [
+            item.id,
+            ...[item.bankId, item.bankPairId].filter(Boolean).map((id) => `mono-${id}`),
+        ]),
     );
     const fresh = items
         .filter((item) => item.amount !== 0 && item.time >= since && !known.has(`mono-${item.id}`))

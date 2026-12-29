@@ -96,10 +96,14 @@ export const SavingsOperationDialog = ({ open, onOpenChange }: Props) => {
         defaultValues: getEmptyValues(userCurrency),
     });
 
+    const [operationId, setOperationId] = useState(() => uuidv4());
     const [wasOpen, setWasOpen] = useState(open);
     if (wasOpen !== open) {
         setWasOpen(open);
-        if (open) setCardId(defaultCardId(store.selectedCardId, store.cards));
+        if (open) {
+            setOperationId(uuidv4());
+            setCardId(defaultCardId(store.selectedCardId, store.cards));
+        }
     }
 
     useEffect(() => {
@@ -175,7 +179,7 @@ export const SavingsOperationDialog = ({ open, onOpenChange }: Props) => {
         }
 
         const item: SavingsOperation = {
-            id: uuidv4(),
+            id: operationId,
             type: values.type,
             storage: values.storage,
             destinationStorage: values.type === SavingsOperationType.TRANSFER ? values.destinationStorage : undefined,

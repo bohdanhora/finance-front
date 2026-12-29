@@ -142,6 +142,7 @@ export type UpdateCardPayload = {
 };
 
 export type CardTransferPayload = {
+    id: string;
     fromCardId: string;
     toCardId: string;
     amount: number;
@@ -188,6 +189,8 @@ export type TransactionType = {
     toCardId?: string;
     countsTransferLimit?: boolean;
     source?: "monobank";
+    bankId?: string;
+    bankPairId?: string;
 };
 
 export type EssentialType = {

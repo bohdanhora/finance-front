@@ -3,6 +3,7 @@
 import { ReactNode, useEffect } from "react";
 import { useAllTransactionInfo } from "api/main";
 import useStore from "store/general";
+import { LoadError } from "components/load-error";
 import { Loader } from "components/loader";
 import { useRouter } from "next/navigation";
 import { Routes } from "constants/routes";
@@ -14,7 +15,7 @@ export const GetDataProvider = ({ children }: { children: ReactNode }) => {
     const router = useRouter();
     const loadedInfo = useStore((state) => state.loadedInfo);
 
-    const { data: allTransactionsData, isPending, error } = useAllTransactionInfo();
+    const { data: allTransactionsData, isPending, isFetching, error, refetch } = useAllTransactionInfo();
     useConnectionsSync();
 
     useEffect(() => {
@@ -59,6 +60,11 @@ export const GetDataProvider = ({ children }: { children: ReactNode }) => {
 
     if (isPending || (allTransactionsData && !dataHydrated)) {
         return <Loader />;
+    }
+
+    if (!allTransactionsData) {
+        if ((error as AxiosError | null)?.response?.status === 401) return <Loader />;
+        return <LoadError retrying={isFetching} onRetry={() => void refetch()} />;
     }
 
     return <>{children}</>;

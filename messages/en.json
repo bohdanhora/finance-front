@@ -1,4 +1,9 @@
 {
+    "loadError": {
+        "title": "Could not load your data",
+        "hint": "The server is not answering. Your money and operations are safe, they just have not loaded yet.",
+        "retry": "Try again"
+    },
     "navbar": {
         "currency": "Currency",
         "lang": "Language",
@@ -439,6 +444,7 @@
             "exclude": "Without them"
         },
         "deletedToast": "Operation deleted",
+        "deletedBankToast": "Operation deleted. The balance of {cards} did not change: it comes from the bank.",
         "undo": "Undo",
         "restoredToast": "Operation restored",
         "monobankMark": "Monobank"

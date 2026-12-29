@@ -107,6 +107,7 @@ export const ExpectedIncomeReceiveDialog = ({ income, open, onOpenChange }: Prop
                     const pay = roundMoney(Math.min(-card.balance, left));
                     if (pay <= 0) break;
                     await transfer.mutateAsync({
+                        id: uuidv4(),
                         fromCardId: cardId,
                         toCardId: card.id,
                         amount: pay,

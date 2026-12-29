@@ -19,7 +19,6 @@ import {
 } from "lib/assistant/storage";
 import { extractOperations, prepareOperations, ProposedOperation, visibleReply } from "lib/assistant/tools";
 import dayjs from "dayjs";
-import { v4 as uuidv4 } from "uuid";
 import { toast } from "react-toastify";
 import { useSetNewTransaction } from "api/main";
 import { useCardTransfer } from "api/cards";
@@ -105,12 +104,13 @@ export const AssistantChat = () => {
             ),
         );
 
-    const saveOperation = async (item: ProposedOperation) => {
+    const saveOperation = async (item: ProposedOperation, id: string) => {
         const store = useStore.getState();
         const date = item.date === dayjs().format("YYYY-MM-DD") ? new Date() : dayjs(item.date).hour(12).toDate();
 
         if (item.type === "transfer" && item.cardId && item.toCardId) {
             await transferBetweenCards({
+                id,
                 fromCardId: item.cardId,
                 toCardId: item.toCardId,
                 amount: item.amount,
@@ -123,7 +123,7 @@ export const AssistantChat = () => {
         const isSavings = item.type === "expense" && item.category === "savings";
         const response = await addTransaction({
             transactionType: item.type === "income" ? TransactionEnum.INCOME : TransactionEnum.EXPENSE,
-            id: uuidv4(),
+            id,
             value: item.amount,
             date,
             categorie: item.type === "income" ? TransactionEnum.INCOME : item.category,
@@ -147,7 +147,7 @@ export const AssistantChat = () => {
         for (const [index, item] of proposal.operations.entries()) {
             if (done.includes(index)) continue;
             try {
-                await saveOperation(item);
+                await saveOperation(item, `${message.id}-${index}`);
                 done.push(index);
                 updateProposal(message.id, (current) => ({ ...current, done: [...done] }));
             } catch {

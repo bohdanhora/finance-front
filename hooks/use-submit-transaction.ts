@@ -7,12 +7,11 @@ import { toast } from "react-toastify";
 
 import { setNewTransaction } from "api/main";
 import { isNetworkError } from "lib/offline-queue";
+import { MERGED_WITH_BANK } from "lib/monobank-sync";
 import { showAxiosError } from "lib/utils";
 import { ErrorResponse } from "types/other";
 import useOfflineStore from "store/offline";
 import { NewTransactionPaymentsPayload, NewTransactionResponseType } from "types/transactions";
-
-const MERGED_WITH_BANK = "Transaction already came from the bank";
 
 export type SubmitResult = { queued: true } | { queued: false; response: NewTransactionResponseType };
 

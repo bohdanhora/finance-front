@@ -57,6 +57,7 @@ import {
 } from "./operation-filters";
 import { CardSwatch, useCardName } from "components/cards/card-face";
 import { listMonths, toMonthKey } from "lib/statistics";
+import { cardsKeptByBank } from "lib/monobank-sync";
 import { formatDayHeading, formatMonthKey } from "lib/date-locale";
 
 const TYPE_FILTERS = ["all", TransactionEnum.EXPENSE, TransactionEnum.INCOME, TransactionEnum.TRANSFER] as const;
@@ -301,7 +302,10 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
     }, [hasMore, currentPage, totalPages]);
 
     const handleDeleteTransaction = async (transactionId: string) => {
+        const deleted = store.transactions.find((tx) => tx.id === transactionId);
+        const cardsBefore = store.cards;
         const res = await deleteTransaction({ transactionId: transactionId });
+        const keptByBank = cardsKeptByBank(deleted, cardsBefore, res.updatedCards ?? []);
         if (res.updatedItems) {
             store.setTransactions(res.updatedItems);
         }
@@ -320,7 +324,11 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
         toast(
             ({ closeToast }) => (
                 <UndoToast
-                    message={t("deletedToast")}
+                    message={
+                        keptByBank.length
+                            ? t("deletedBankToast", { cards: keptByBank.map(cardName).join(", ") })
+                            : t("deletedToast")
+                    }
                     action={t("undo")}
                     onUndo={() => void undo().catch(() => undefined)}
                     closeToast={closeToast}

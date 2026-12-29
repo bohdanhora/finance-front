@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { guessLinks, missedOperations } from "../lib/monobank-sync";
+import { cardsKeptByBank, guessLinks, missedOperations } from "../lib/monobank-sync";
 
 const accounts = [
     { id: "white", type: "white", currencyCode: 980, balance: 6251, creditLimit: 0, maskedPan: ["537541******4016"] },
@@ -193,4 +193,41 @@ test("missedOperations hides a transfer written down as two payments and names t
             ["next", null, null, ["Квартира", "Коммуналка"]],
         ],
     );
+});
+
+test("missedOperations knows both halves of a transfer between two linked cards", () => {
+    const now = new Date("2026-12-18T12:00:00");
+    const half = { time: at("2026-12-18T11:00:00"), description: "Переказ", balance: 0, mcc: 4829 };
+    const transfer = {
+        id: "typed",
+        transactionType: "transfer",
+        value: 200,
+        date: new Date("2026-12-18T11:00:00").toISOString(),
+        cardId: "mono",
+        toCardId: "white-card",
+        bankId: "out",
+        bankPairId: "in",
+    };
+    assert.deepEqual(
+        missedOperations([{ ...half, id: "in", amount: 20000 }], [transfer], "white-card", "mono", now),
+        [],
+    );
+    assert.deepEqual(missedOperations([{ ...half, id: "out", amount: -20000 }], [transfer], "mono", "mono", now), []);
+});
+
+test("cardsKeptByBank names only the cards whose balance the bank kept", () => {
+    const before = [
+        { id: "mono", balance: 800 },
+        { id: "pumb", balance: 700 },
+    ];
+    const after = [
+        { id: "mono", balance: 800 },
+        { id: "pumb", balance: 500 },
+    ];
+    const move = { cardId: "mono", toCardId: "pumb" };
+    assert.deepEqual(
+        cardsKeptByBank({ ...move, bankId: "out" }, before, after).map((card) => card.id),
+        ["mono"],
+    );
+    assert.deepEqual(cardsKeptByBank(move, before, after), []);
 });

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { ArrowLeftRight, Loader2 } from "lucide-react";
 import dayjs from "dayjs";
 import { toast } from "react-toastify";
+import { v4 as uuidv4 } from "uuid";
 
 import { useCardTransfer } from "api/cards";
 import { useCardName } from "components/cards/card-face";
@@ -26,12 +27,14 @@ import { Input } from "components/ui/input";
 import { Label } from "components/ui/label";
 import { availableOnCard, defaultCardId, findCardById, isCreditCard } from "lib/cards";
 import { getCurrencySymbol } from "lib/currency";
+import { MERGED_WITH_BANK } from "lib/monobank-sync";
 import { formatCurrency, handleDecimalInputChange } from "lib/utils";
 import useStore from "store/general";
 
 export const TransferDialog = () => {
     const t = useTranslations("cards");
     const tDialogs = useTranslations("dialogs");
+    const tToasts = useTranslations("toasts");
     const cards = useStore((state) => state.cards);
     const selectedCardId = useStore((state) => state.selectedCardId);
     const symbol = getCurrencySymbol(useStore((state) => state.userCurrency));
@@ -45,6 +48,7 @@ export const TransferDialog = () => {
     const [description, setDescription] = useState("");
     const [date, setDate] = useState(() => new Date());
     const [error, setError] = useState<string | null>(null);
+    const [requestId, setRequestId] = useState("");
 
     if (cards.length < 2) return null;
 
@@ -56,6 +60,7 @@ export const TransferDialog = () => {
             const start = defaultCardId(selectedCardId, cards);
             setFrom(start);
             setTo(cards.find((card) => card.id !== start)?.id ?? "");
+            setRequestId(uuidv4());
             setAmount("");
             setDescription("");
             setDate(new Date());
@@ -72,7 +77,7 @@ export const TransferDialog = () => {
 
     const submit = async () => {
         const value = Number(amount);
-        if (!source || !destination) return;
+        if (!source || !destination || transfer.isPending) return;
         if (!value || value <= 0) {
             setError(t("amountRequired"));
             return;
@@ -88,20 +93,25 @@ export const TransferDialog = () => {
         }
 
         try {
-            await transfer.mutateAsync({
+            const response = await transfer.mutateAsync({
+                id: requestId,
                 fromCardId: source.id,
                 toCardId: destination.id,
                 amount: value,
                 date: date.toISOString(),
                 description: description.trim() || undefined,
             });
-            toast.success(
-                t("transferToast", {
-                    amount: `${formatCurrency(value)} ${symbol}`,
-                    from: cardName(source),
-                    to: cardName(destination),
-                }),
-            );
+            if (response.message === MERGED_WITH_BANK) {
+                toast.info(tToasts("mergedWithBank"));
+            } else {
+                toast.success(
+                    t("transferToast", {
+                        amount: `${formatCurrency(value)} ${symbol}`,
+                        from: cardName(source),
+                        to: cardName(destination),
+                    }),
+                );
+            }
             setOpen(false);
         } catch {}
     };
