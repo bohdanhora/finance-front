@@ -35,13 +35,16 @@ import useStore from "store/general";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "components/ui/select";
 import { CardSelect } from "components/cards/card-select";
 import { TransferLimitField } from "components/cards/transfer-limit-field";
+import { EssentialLinkField } from "components/essential-link-field";
 import { cardIdOf } from "lib/cards";
+import { canPayBill } from "lib/essential-link";
 import { expenseCountsTowardsLimit } from "lib/transfer-limit";
 
 export type EditTransactionValues = z.infer<ReturnType<typeof editTransactionFormSchema>> & {
     savingsAmount?: number;
     cardId?: string;
     countsTransferLimit?: boolean;
+    essentialId?: string;
 };
 
 const getEmptyTransactionValues = (currency: CURRENCY) => ({
@@ -69,6 +72,7 @@ export const EditTransactionDialog = ({ transaction, open, onOpenChange, onSubmi
     const eurToUah = useBankStore((state) => state.eur?.rateBuy ?? 0);
     const validationMessages = useValidationMessages();
     const [cardId, setCardId] = useState("");
+    const [essentialId, setEssentialId] = useState("");
     const [limitChoice, setLimitChoice] = useState<boolean | null>(null);
     const cardSyncKey = open ? `${transaction?.id ?? ""}` : null;
     const [syncedCardKey, setSyncedCardKey] = useState<string | null>(null);
@@ -101,6 +105,7 @@ export const EditTransactionDialog = ({ transaction, open, onOpenChange, onSubmi
         if (open) {
             setCardId(transaction ? (cardIdOf(transaction, cards) ?? "") : "");
             setLimitChoice(transaction?.countsTransferLimit ?? null);
+            setEssentialId("");
         }
     }
 
@@ -141,6 +146,7 @@ export const EditTransactionDialog = ({ transaction, open, onOpenChange, onSubmi
             savingsAmount: converts ? roundMoney(Number(data.value) / enteredRate) : undefined,
             cardId: cardId || undefined,
             countsTransferLimit: limitChoice ?? undefined,
+            essentialId: (!isSavingsExpense && essentialId) || undefined,
         });
         form.reset(getEmptyTransactionValues(userCurrency));
         onOpenChange(false);
@@ -194,6 +200,19 @@ export const EditTransactionDialog = ({ transaction, open, onOpenChange, onSubmi
                                 </FormItem>
                             )}
                         />
+
+                        {transaction && canPayBill(transaction) && !isSavingsExpense && (
+                            <EssentialLinkField
+                                value={essentialId}
+                                amount={value}
+                                onChange={(bill) => {
+                                    setEssentialId(bill?.id ?? "");
+                                    if (bill?.category) {
+                                        form.setValue("categories", bill.category, { shouldValidate: true });
+                                    }
+                                }}
+                            />
+                        )}
 
                         {transaction?.transactionType === TransactionEnum.EXPENSE && (
                             <TransferLimitField

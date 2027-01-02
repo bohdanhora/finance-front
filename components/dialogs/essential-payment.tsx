@@ -12,6 +12,7 @@ import { roundMoney, toMoneyInput, toRateInput } from "lib/money";
 import { useExchangeRates } from "hooks/use-exchange-rates";
 import { currentForeignAmount, isForeignAmount } from "lib/foreign-amount";
 import { getExchangeRate } from "lib/savings";
+import { keepsOperationOnUndo } from "lib/essential-link";
 import useStore from "store/general";
 import { EssentialType } from "types/transactions";
 import { Button } from "ui/button";
@@ -39,6 +40,7 @@ export const EssentialPaymentDialog = ({ essential, type, open, onOpenChange }: 
 
     const rates = useExchangeRates("sell");
     const isUndo = Boolean(essential?.checked);
+    const keepsOperation = isUndo && essential !== null && keepsOperationOnUndo(essential, store.transactions);
     const cardBalance = spendableOnCard(store.cards, cardId, store.totalAmount);
     const symbol = getCurrencySymbol(store.userCurrency);
     const numericAmount = Number(actualAmount);
@@ -92,7 +94,7 @@ export const EssentialPaymentDialog = ({ essential, type, open, onOpenChange }: 
 
             const changedAmount = isUndo ? (essential.paidAmount ?? essential.amount) : numericAmount;
             toast.success(
-                t(isUndo ? "undoSuccess" : "success", {
+                t(keepsOperation ? "undoLinkedSuccess" : isUndo ? "undoSuccess" : "success", {
                     amount: formatCurrency(changedAmount),
                     currency: symbol,
                 }),
@@ -119,7 +121,7 @@ export const EssentialPaymentDialog = ({ essential, type, open, onOpenChange }: 
                     <DialogTitle>{isUndo ? t("undoTitle") : t("title", { title: essential.title })}</DialogTitle>
                     <DialogDescription>
                         {isUndo
-                            ? t("undoDescription", {
+                            ? t(keepsOperation ? "undoLinkedDescription" : "undoDescription", {
                                   amount: formatCurrency(paidAmount),
                                   currency: symbol,
                               })
@@ -127,7 +129,7 @@ export const EssentialPaymentDialog = ({ essential, type, open, onOpenChange }: 
                     </DialogDescription>
                 </DialogHeader>
 
-                {isUndo ? (
+                {keepsOperation ? null : isUndo ? (
                     <div className="border-rule border-y py-4">
                         <p className="text-ink-faint text-xs font-medium tracking-wide uppercase">
                             {t("returnToBalance")}

@@ -701,15 +701,17 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
                         savingsAmount: data.savingsAmount,
                         cardId: data.cardId,
                         countsTransferLimit: data.countsTransferLimit,
+                        essentialId: data.essentialId,
                     };
 
                     const res = await updateTransaction(payload);
 
                     store.setTransactions(res.updatedItems);
+                    if (res.updatedEssentials) store.setEssentialsArray(res.updatedEssentials);
                     store.applyServerUpdate(res);
                     store.setSavingsOperations(res.updatedSavingsOperations);
 
-                    toast.success(res.message);
+                    toast.success(data.essentialId ? t("essentialLinkedToast") : res.message);
 
                     setEditOpen(false);
                 }}

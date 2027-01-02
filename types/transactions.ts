@@ -185,6 +185,7 @@ export type TransactionType = {
     savingsAmount?: number;
     savingsOperationId?: string;
     essential?: boolean;
+    essentialLinked?: boolean;
     cardId?: string;
     toCardId?: string;
     countsTransferLimit?: boolean;
@@ -520,6 +521,7 @@ export type UpdateTransactionPayload = {
     savingsAmount?: number;
     cardId?: string;
     countsTransferLimit?: boolean;
+    essentialId?: string;
 };
 
 export type UpdateTransactionResponseType = {
@@ -531,6 +533,7 @@ export type UpdateTransactionResponseType = {
         totalSpend: number;
     };
     updatedItems: TransactionType[];
+    updatedEssentials?: EssentialType[];
     updatedSavingsOperations: SavingsOperation[];
     updatedCards?: Card[];
 };
