@@ -15,7 +15,7 @@ import { useMonobankTokens } from "hooks/use-monobank-token";
 import { accountLabel, currencyNameByCode, fromMinorUnits, MAIN_MONOBANK_TOKEN, monobankTokenName } from "lib/monobank";
 import { guessLinks, linksByToken } from "lib/monobank-sync";
 import { twMerge } from "lib/tw";
-import { formatCurrency } from "lib/utils";
+import { formatSignedCurrency } from "lib/utils";
 import useStore from "store/general";
 import { MonobankAccount, MonobankClientInfo } from "types/monobank";
 
@@ -62,7 +62,7 @@ export const MonobankCardSync = ({
     const chosen = (accountId: string) => draft[accountId] ?? suggested[accountId] ?? NONE;
     const labelOf = (accountId: string) => {
         const account = knownAccounts.find((item) => item.id === accountId);
-        return account ? accountLabel(account) : `…${accountId.slice(-4)}`;
+        return account ? accountLabel(account) : t("unknownAccount");
     };
 
     const takenBy = (cardId: string, accountId: string) => {
@@ -171,7 +171,7 @@ export const MonobankCardSync = ({
                                     <p className="truncate text-sm">{accountLabel(account)}</p>
                                     <p className="text-ink-faint text-xs">
                                         {usable
-                                            ? `${formatCurrency(fromMinorUnits(account.balance - account.creditLimit))} ${currencyNameByCode(account.currencyCode)}`
+                                            ? `${formatSignedCurrency(fromMinorUnits(account.balance - account.creditLimit))} ${currencyNameByCode(account.currencyCode)}`
                                             : t("otherCurrency", {
                                                   currency: currencyNameByCode(account.currencyCode),
                                               })}

@@ -38,7 +38,7 @@ import {
     statementRange,
     summarizeStatement,
 } from "lib/monobank";
-import { formatCurrency } from "lib/utils";
+import { formatCurrency, formatSignedCurrency } from "lib/utils";
 import { PrivateProvider } from "providers/auth";
 import { GetDataProvider } from "providers/get-data";
 import { MonobankAccount } from "types/monobank";
@@ -120,7 +120,7 @@ const MonobankPage = () => {
     const error = clientInfo.error || (allTime ? history.error : statement.error);
     const loading = clientInfo.isFetching || (!allTime && statement.isFetching);
     const symbol = account ? currencySymbolByCode(account.currencyCode) : "";
-    const money = (value: number) => `${formatCurrency(value)} ${symbol}`;
+    const money = (value: number) => `${formatSignedCurrency(value)}\u00a0${symbol}`;
 
     const errorMessage = () => {
         if (!error) return null;
@@ -293,9 +293,20 @@ const MonobankPage = () => {
                                                     {currencyNameByCode(item.currencyCode)}
                                                 </span>
                                             </span>
-                                            <span className="shrink-0 font-mono text-sm tabular-nums">
-                                                {formatCurrency(fromMinorUnits(item.balance - item.creditLimit))}{" "}
-                                                {currencySymbolByCode(item.currencyCode)}
+                                            <span className="shrink-0 text-right font-mono text-sm tabular-nums">
+                                                <span className="block">
+                                                    {formatSignedCurrency(
+                                                        fromMinorUnits(item.balance - item.creditLimit),
+                                                    )}{" "}
+                                                    {currencySymbolByCode(item.currencyCode)}
+                                                </span>
+                                                {item.creditLimit > 0 && (
+                                                    <span className="block text-2xs opacity-60">
+                                                        {t("availableWithLimit", {
+                                                            amount: `${formatSignedCurrency(fromMinorUnits(item.balance))} ${currencySymbolByCode(item.currencyCode)}`,
+                                                        })}
+                                                    </span>
+                                                )}
                                             </span>
                                         </button>
                                     );
@@ -328,7 +339,7 @@ const MonobankPage = () => {
                                                 <>
                                                     <div className="bg-wash h-1.5 w-full overflow-hidden rounded-full">
                                                         <div
-                                                            className="bg-accent h-full"
+                                                            className="bg-accent h-full rounded-full"
                                                             style={{ width: `${Math.max(progress, 2)}%` }}
                                                         />
                                                     </div>

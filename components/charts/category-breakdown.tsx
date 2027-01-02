@@ -218,7 +218,7 @@ const GroupList = ({
                     const isOpen = several && openGroup === group.key;
                     return (
                         <li key={group.key} className="border-rule border-b last:border-b-0">
-                            <div className="flex items-center gap-2">
+                            <div className={twMerge("flex items-center gap-2", several && "list-row")}>
                                 <button
                                     type="button"
                                     disabled={!several}
@@ -226,7 +226,7 @@ const GroupList = ({
                                     onClick={() =>
                                         setOpenGroup((current) => (current === group.key ? null : group.key))
                                     }
-                                    className="enabled:hover:bg-wash flex min-w-0 flex-1 items-center gap-3 rounded-lg py-2 pr-1 text-left transition-colors enabled:cursor-pointer"
+                                    className="flex min-w-0 flex-1 items-center gap-3 py-2 pr-1 text-left outline-none enabled:cursor-pointer"
                                 >
                                     <div className="min-w-0 flex-1">
                                         <p className={twMerge("truncate text-sm", !group.label && "text-ink-faint")}>
@@ -601,12 +601,12 @@ export const CategoryBreakdown = ({
                                             : []),
                                     ]}
                                 >
-                                    <li className="border-rule flex items-stretch border-b">
+                                    <li className="list-row border-rule flex items-stretch border-b">
                                         <button
                                             type="button"
                                             aria-expanded={isOpen}
                                             onClick={() => toggleOpen(cat.name)}
-                                            className="hover:bg-wash grid min-w-0 flex-1 cursor-pointer grid-cols-12 items-center gap-x-3 gap-y-2 py-3 pr-2 text-left transition-colors"
+                                            className="grid min-w-0 flex-1 cursor-pointer grid-cols-12 items-center gap-x-3 gap-y-2 py-3 pr-2 text-left outline-none"
                                         >
                                             <span className="col-span-7 flex min-w-0 items-center gap-2.5 text-sm sm:col-span-4">
                                                 <ChevronDown
@@ -718,12 +718,12 @@ export const CategoryBreakdown = ({
                             : [];
                         return (
                             <Fragment key={group.key}>
-                                <li className="border-rule border-b">
+                                <li className="list-row border-rule border-b">
                                     <button
                                         type="button"
                                         aria-expanded={isOpen}
                                         onClick={() => toggleOpen(group.key)}
-                                        className="hover:bg-wash flex w-full cursor-pointer items-center gap-3 py-3 pr-3 text-left transition-colors"
+                                        className="flex w-full cursor-pointer items-center gap-3 py-3 text-left outline-none"
                                     >
                                         <ChevronDown
                                             className={twMerge(

@@ -323,6 +323,34 @@
         background-color: var(--surface);
     }
 
+    .list-row {
+        position: relative;
+        isolation: isolate;
+    }
+
+    .list-row::before {
+        content: "";
+        position: absolute;
+        inset: 0.25rem -0.75rem;
+        z-index: -1;
+        border-radius: 0.875rem;
+        background-color: var(--wash);
+        opacity: 0;
+        transition: opacity 0.15s ease-out;
+        pointer-events: none;
+    }
+
+    .list-row:focus-within:has(:focus-visible)::before,
+    .list-row[data-state="open"]::before {
+        opacity: 1;
+    }
+
+    @media (hover: hover) {
+        .list-row:hover::before {
+            opacity: 1;
+        }
+    }
+
     .hue-tile {
         display: inline-flex;
         flex-shrink: 0;

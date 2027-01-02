@@ -43,7 +43,7 @@ const PlanCard = ({
                 <p className="mt-1 text-sm tabular-nums">{headline}</p>
                 <div className="bg-wash mt-3 h-1.5 overflow-hidden rounded-full">
                     <div
-                        className="bg-accent h-full transition-[width] duration-500"
+                        className="bg-accent h-full rounded-full transition-[width] duration-500"
                         style={{ width: `${progress}%` }}
                     />
                 </div>

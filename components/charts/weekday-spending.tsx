@@ -69,7 +69,7 @@ export const WeekdaySpending = ({
                         <span className="bg-wash col-span-12 h-2 sm:col-span-6 overflow-hidden rounded-full">
                             <span
                                 className={twMerge(
-                                    "block h-full transition-[width] duration-500",
+                                    "block h-full rounded-full transition-[width] duration-500",
                                     point === top ? "bg-accent" : "bg-ink-faint opacity-50",
                                 )}
                                 style={{ width: `${(point.value / max) * 100}%` }}

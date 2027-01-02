@@ -267,10 +267,10 @@ export const EssentialsChecklist = ({
                             }
                             copyValue={toMoneyInput(item.checked ? (item.paidAmount ?? item.amount) : item.amount)}
                         >
-                            <li className="border-rule data-[state=open]:bg-surface border-b">
+                            <li className="list-row border-rule border-b">
                                 <label
                                     className={twMerge(
-                                        "hover:bg-surface flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-2 py-2.5 transition-colors",
+                                        "flex min-h-12 cursor-pointer items-center gap-3 py-2.5",
                                         planOnly && !item.checked && "cursor-default",
                                     )}
                                 >

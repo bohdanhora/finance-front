@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { transactionsAxios } from "config/axios.instances";
 import { showAxiosError } from "lib/utils";
+import useStore from "store/general";
 import { MonobankStatementItem } from "types/monobank";
 import { Card, TransactionType } from "types/transactions";
 
@@ -107,3 +108,28 @@ export const useImportMonobankOperations = () => {
         onError: showAxiosError,
     });
 };
+
+export const useDismissBankOperations = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationKey: ["monobank-links", "dismiss"],
+        mutationFn: async (payload: { ids: string[]; restore?: boolean }): Promise<{ dismissed: string[] }> =>
+            (await transactionsAxios.post("monobank/dismiss", payload)).data,
+        onSuccess: ({ dismissed }) =>
+            queryClient.setQueryData<MonobankLinksResponse>(KEY, (current) => current && { ...current, dismissed }),
+        onError: showAxiosError,
+    });
+};
+
+export const useMatchBankOperation = () =>
+    useMutation({
+        mutationKey: ["monobank-links", "match"],
+        mutationFn: async (payload: {
+            accountId: string;
+            item: BankItemPayload;
+            transactionIds: string[];
+        }): Promise<{ updatedTransactions: TransactionType[] }> =>
+            (await transactionsAxios.post("monobank/match", payload)).data,
+        onSuccess: ({ updatedTransactions }) => useStore.getState().setTransactions(updatedTransactions),
+        onError: showAxiosError,
+    });

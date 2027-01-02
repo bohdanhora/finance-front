@@ -578,7 +578,7 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
                     return (
                         <li key={tx.id}>
                             {showDay && (
-                                <div className="mt-6 mb-1 flex items-baseline justify-between gap-3 px-2">
+                                <div className="mt-6 mb-1 flex items-baseline justify-between gap-3 pl-2">
                                     <p className="text-ink-muted text-sm font-medium first-letter:uppercase">
                                         {dayHeading}
                                     </p>

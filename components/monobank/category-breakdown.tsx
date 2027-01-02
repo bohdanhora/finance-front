@@ -39,7 +39,10 @@ export const CategoryBreakdown = ({
                             </span>
                         </div>
                         <div className="bg-wash h-1.5 w-full overflow-hidden rounded-full">
-                            <div className="h-full bg-accent" style={{ width: `${Math.max(share, 2)}%` }} />
+                            <div
+                                className="bg-accent h-full rounded-full"
+                                style={{ width: `${Math.max(share, 2)}%` }}
+                            />
                         </div>
                     </div>
                 );

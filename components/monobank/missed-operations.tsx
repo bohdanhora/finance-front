@@ -3,15 +3,24 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import dayjs from "dayjs";
-import { Loader2, Plus } from "lucide-react";
+import { Link2, Loader2, Plus, X } from "lucide-react";
 import { toast } from "react-toastify";
 
-import { bankItemPayload, sendBankDetails, useImportMonobankOperations, useMonobankLinks } from "api/monobank-sync";
+import {
+    bankItemPayload,
+    sendBankDetails,
+    useDismissBankOperations,
+    useImportMonobankOperations,
+    useMatchBankOperation,
+    useMonobankLinks,
+} from "api/monobank-sync";
 import { useCardName } from "components/cards/card-face";
 import { Button } from "components/ui/button";
 import { Checkbox } from "components/ui/checkbox";
+import { UndoToast } from "components/undo-toast";
+import { getCategoryLabel } from "constants/categories";
 import { currencySymbolByCode } from "lib/monobank";
-import { itemsWithoutDetails, MISSED_DAYS, missedOperations } from "lib/monobank-sync";
+import { itemsWithoutDetails, MISSED_DAYS, missedOperations, MissedOperation } from "lib/monobank-sync";
 import { twMerge } from "lib/tw";
 import { formatCurrency } from "lib/utils";
 import useStore from "store/general";
@@ -19,12 +28,15 @@ import { MonobankAccount, MonobankStatementItem } from "types/monobank";
 
 export const MissedOperations = ({ account, items }: { account: MonobankAccount; items: MonobankStatementItem[] }) => {
     const t = useTranslations("monobankSync");
+    const tCategory = useTranslations("categories");
     const cards = useStore((state) => state.cards);
     const transactions = useStore((state) => state.transactions);
     const essentials = useStore((state) => state.essentialsArray);
     const cardName = useCardName();
     const { data } = useMonobankLinks(true);
     const importOperations = useImportMonobankOperations();
+    const dismissOperations = useDismissBankOperations();
+    const matchOperation = useMatchBankOperation();
     const [skipped, setSkipped] = useState<Record<string, boolean>>({});
 
     const sent = useRef(new Set<string>());
@@ -68,18 +80,78 @@ export const MissedOperations = ({ account, items }: { account: MonobankAccount;
         toast.success(t("missedAdded", { count: result.added + result.linked }));
     };
 
+    const busy = importOperations.isPending || dismissOperations.isPending || matchOperation.isPending;
+
+    const hide = async (ids: string[]) => {
+        await dismissOperations.mutateAsync({ ids });
+        toast(
+            ({ closeToast }) => (
+                <UndoToast
+                    message={t("missedHidden", { count: ids.length })}
+                    action={t("missedRestore")}
+                    onUndo={() => dismissOperations.mutate({ ids, restore: true })}
+                    closeToast={closeToast}
+                />
+            ),
+            { autoClose: 8000 },
+        );
+    };
+
+    const join = async ({ item, match, group }: MissedOperation) => {
+        const ids = group?.map((stored) => stored.id) ?? (match ? [match.id] : []);
+        const onThisCard = ids.every((id) => {
+            const stored = transactions.find((entry) => entry.id === id);
+            if (!stored) return false;
+            if (stored.transactionType === "transfer") {
+                return (item.amount < 0 ? stored.cardId : stored.toCardId) === card.id;
+            }
+            return (stored.cardId ?? cards[0]?.id) === card.id;
+        });
+        const statement = items.find((entry) => entry.id === item.id);
+        if (!onThisCard || !statement) {
+            await hide([item.id]);
+            return;
+        }
+        await matchOperation.mutateAsync({
+            accountId: account.id,
+            item: bankItemPayload(statement),
+            transactionIds: ids,
+        });
+        toast.success(t("missedJoined"));
+    };
+
     return (
         <div className="border-warn/40 bg-warn/5 mb-6 grid gap-3 rounded-2xl border border-dashed p-4">
-            <div>
-                <p className="text-sm font-medium">{t("missedTitle", { count: rows.length, card: cardName(card) })}</p>
-                <p className="text-ink-muted mt-1 text-xs leading-relaxed">{t("missedBody", { days: MISSED_DAYS })}</p>
+            <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <p className="text-sm font-medium">
+                        {t("missedTitle", { count: rows.length, card: cardName(card) })}
+                    </p>
+                    <p className="text-ink-muted mt-1 text-xs leading-relaxed">
+                        {t("missedBody", { days: MISSED_DAYS })}
+                    </p>
+                </div>
+                <Button
+                    size="sm"
+                    variant="ghost"
+                    className="shrink-0"
+                    disabled={busy}
+                    onClick={() => void hide(rows.map(({ item }) => item.id)).catch(() => undefined)}
+                >
+                    <X />
+                    <span className="max-sm:sr-only">{t("missedHideAll")}</span>
+                </Button>
             </div>
             <ul className="grid gap-1">
-                {rows.map(({ item, match, bills }) => {
+                {rows.map((row) => {
+                    const { item, match, bills } = row;
                     const checked = !isChosen(item.id, match?.kind === "maybe");
                     return (
-                        <li key={item.id}>
-                            <label className="hover:bg-wash flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2">
+                        <li
+                            key={item.id}
+                            className="hover:bg-wash flex flex-wrap items-center gap-x-2 rounded-xl px-2 py-1 transition-colors"
+                        >
+                            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-1">
                                 <Checkbox
                                     checked={checked}
                                     onCheckedChange={(value) =>
@@ -92,7 +164,7 @@ export const MissedOperations = ({ account, items }: { account: MonobankAccount;
                                         {dayjs.unix(item.time).format("DD.MM HH:mm")}
                                         {match &&
                                             ` · ${t("missedMaybe", {
-                                                name: match.description || "",
+                                                name: match.description || getCategoryLabel(match.categorie, tCategory),
                                                 date: dayjs(match.date).format("DD.MM"),
                                             })}`}
                                     </span>
@@ -108,25 +180,51 @@ export const MissedOperations = ({ account, items }: { account: MonobankAccount;
                                         item.amount > 0 && "text-good",
                                     )}
                                 >
-                                    {item.amount > 0 ? "+" : "−"}
+                                    {item.amount > 0 ? "+" : "-"}
                                     {formatCurrency(Math.abs(item.amount) / 100)}{" "}
                                     {currencySymbolByCode(account.currencyCode)}
                                 </span>
                             </label>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-9 shrink-0"
+                                disabled={busy}
+                                aria-label={t("missedHide")}
+                                title={t("missedHide")}
+                                onClick={() => void hide([item.id]).catch(() => undefined)}
+                            >
+                                <X className="size-4" />
+                            </Button>
+                            {match && (
+                                <span className="basis-full pb-1 pl-7">
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={busy}
+                                        onClick={() => void join(row).catch(() => undefined)}
+                                    >
+                                        <Link2 />
+                                        {t("missedSame")}
+                                    </Button>
+                                </span>
+                            )}
                         </li>
                     );
                 })}
             </ul>
-            <Button
-                size="sm"
-                variant="accent"
-                className="justify-self-start"
-                disabled={!chosen.length || importOperations.isPending}
-                onClick={() => void add()}
-            >
-                {importOperations.isPending ? <Loader2 className="animate-spin" /> : <Plus />}
-                {t("missedAdd", { count: chosen.length })}
-            </Button>
+            {chosen.length > 0 && (
+                <Button
+                    size="sm"
+                    variant="accent"
+                    className="justify-self-start"
+                    disabled={busy}
+                    onClick={() => void add()}
+                >
+                    {importOperations.isPending ? <Loader2 className="animate-spin" /> : <Plus />}
+                    {t("missedAdd", { count: chosen.length })}
+                </Button>
+            )}
         </div>
     );
 };

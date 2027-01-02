@@ -53,7 +53,7 @@ export const StreakDetails = ({ record, withHeader = true }: { record: StreakRec
                 </div>
                 <div className="bg-wash h-1.5 w-full overflow-hidden rounded-full">
                     <div
-                        className="bg-accent h-full transition-[width] duration-500"
+                        className="bg-accent h-full rounded-full transition-[width] duration-500"
                         style={{ width: `${progress}%` }}
                     />
                 </div>

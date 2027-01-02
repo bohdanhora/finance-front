@@ -42,14 +42,14 @@ export const StatementList = ({
                     const operationSymbol = conversion ? currencySymbolByCode(conversion.currencyCode) : "";
 
                     return (
-                        <li key={item.id} className="border-rule border-b">
+                        <li key={item.id} className="list-row border-rule border-b">
                             <button
                                 type="button"
                                 onClick={() => {
                                     setSelected(item);
                                     setOpen(true);
                                 }}
-                                className="hover:bg-surface flex w-full cursor-pointer items-center gap-3 rounded-xl px-1 py-3 text-left transition-colors"
+                                className="flex w-full cursor-pointer items-center gap-3 py-3 text-left outline-none"
                             >
                                 <CategoryBadge category={income ? "income" : category} />
 

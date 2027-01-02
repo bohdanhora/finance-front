@@ -82,7 +82,7 @@ export const NextMonthBreakdown = ({
                 <span className="label">{t("days", { count: days })}</span>
             </div>
 
-            <div className="mt-4 flex h-3 w-full gap-0.5" aria-hidden="true">
+            <div className="mt-4 flex h-3 w-full gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
                 {segments
                     .filter((segment) => segment.value > 0)
                     .map((segment) => (
@@ -98,7 +98,7 @@ export const NextMonthBreakdown = ({
                     .filter((segment) => segment.key !== "debt" || debt > 0)
                     .map((segment) => (
                         <li key={segment.key} className="label flex items-center gap-1.5">
-                            <span className={twMerge("size-2", segment.className)} />
+                            <span className={twMerge("size-2 rounded-full", segment.className)} />
                             {t(`legend.${segment.key}`)} {Math.round(share(segment.value, income))}%
                         </li>
                     ))}
@@ -112,15 +112,20 @@ export const NextMonthBreakdown = ({
                             key={row.key}
                             className="border-rule flex items-baseline justify-between gap-4 border-b py-2.5"
                         >
-                            <dt className="text-ink-muted flex items-center gap-2 text-sm">
+                            <dt className="text-ink-muted flex flex-wrap items-center gap-x-2 text-sm">
                                 {row.label}
                                 {row.key === "income" && incomeNote && (
                                     <span className="text-ink-faint text-xs">{incomeNote}</span>
                                 )}
                                 {row.key === "savings" && savingsAction}
                             </dt>
-                            <dd className={twMerge("font-mono text-xs tabular-nums", row.sign === "+" && "text-good")}>
-                                {row.sign}
+                            <dd
+                                className={twMerge(
+                                    "shrink-0 font-mono text-xs whitespace-nowrap tabular-nums",
+                                    row.sign === "+" && "text-good",
+                                )}
+                            >
+                                {row.value > 0 ? row.sign : ""}
                                 {formatCurrency(row.value)} {symbol}
                             </dd>
                         </div>

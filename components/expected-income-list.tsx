@@ -117,8 +117,8 @@ export const ExpectedIncomeList = () => {
                             }
                             copyValue={toMoneyInput(item.received ? (item.receivedAmount ?? item.amount) : item.amount)}
                         >
-                            <li className="border-rule data-[state=open]:bg-surface border-b">
-                                <label className="hover:bg-surface flex min-h-12 cursor-pointer items-center gap-3 px-1 py-2.5 transition-colors">
+                            <li className="list-row border-rule border-b">
+                                <label className="flex min-h-12 cursor-pointer items-center gap-3 py-2.5">
                                     <Checkbox checked={item.received} onCheckedChange={() => setSelectedIncome(item)} />
                                     <span className="min-w-0 flex-1">
                                         <span
