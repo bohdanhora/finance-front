@@ -1084,6 +1084,7 @@
         "statement": "Card operations",
         "period7": "7 days",
         "period31": "31 days",
+        "periodCalendar": "Calendar",
         "periodAll": "All time",
         "historyStarting": "Loading history. The bank returns one month per minute.",
         "historyLoading": "Loading history. The bank returns one month per minute. Loaded from {date}.",
@@ -1833,6 +1834,25 @@
         "installHint": "On iPhone notifications only work from the Home Screen app: Share, then Add to Home Screen, and open it from there.",
         "unsupported": "This browser does not support push notifications.",
         "notConfigured": "Notifications are not set up on the server yet."
+    },
+    "spendingCalendar": {
+        "title": "Spending calendar",
+        "description": "How much was spent each day. Hover a day for details, click it to see its operations, click the month name to see the whole year. Hidden categories and the chosen card are respected.",
+        "previous": "Back",
+        "next": "Forward",
+        "chooseMonth": "Choose a month",
+        "thisMonth": "This month",
+        "spent": "Spent",
+        "average": "Per day on average",
+        "freeDays": "Days without spending",
+        "ofDays": "{count} of {total}",
+        "topDay": "Most expensive day",
+        "less": "less",
+        "more": "more",
+        "purchases": "{count, plural, one {# purchase} other {# purchases}}",
+        "incomeThatDay": "Income {amount}",
+        "nothing": "Nothing recorded that day",
+        "closeDay": "Close the day"
     },
     "bankDetails": {
         "category": "Category",

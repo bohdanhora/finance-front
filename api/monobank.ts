@@ -69,11 +69,12 @@ export const useMonobankStatement = (
     account: string | null,
     from: number,
     to: number,
+    enabled = true,
 ): UseQueryResult<MonobankStatementItem[], Error> => {
     return useQuery<MonobankStatementItem[], Error>({
         queryKey: ["monobank", "statement", tokenKey(token), account, from, to],
         queryFn: () => fetchStatement(token as string, account as string, from, to),
-        enabled: Boolean(token && account),
+        enabled: enabled && Boolean(token && account),
         ...sharedOptions,
     });
 };

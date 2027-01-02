@@ -9,7 +9,9 @@ import { twMerge } from "lib/tw";
 import Link from "next/link";
 
 import { isRateLimited, isTokenRejected, useMonobankClientInfo, useMonobankStatement } from "api/monobank";
+import { SpendingCalendar } from "components/charts/spending-calendar";
 import { CategoryBreakdown } from "components/monobank/category-breakdown";
+import { StatementItemDialog } from "components/monobank/statement-item-dialog";
 import { Hint } from "components/hint";
 import { MissedOperations } from "components/monobank/missed-operations";
 import { MonoMark } from "components/monobank/mono-mark";
@@ -26,10 +28,12 @@ import { useMonobankHistory } from "hooks/use-monobank-history";
 import { useMonobankTokens } from "hooks/use-monobank-token";
 import {
     accountLabel,
+    categoryByMcc,
     currencySymbolByCode,
     currencyNameByCode,
     fromMinorUnits,
     jarProgress,
+    mergeStatementItems,
     MAIN_MONOBANK_TOKEN,
     MONOBANK_COOLDOWN_MS,
     MONOBANK_MAX_STATEMENT_DAYS,
@@ -38,12 +42,13 @@ import {
     statementRange,
     summarizeStatement,
 } from "lib/monobank";
+import { toDateKey } from "lib/period";
 import { formatCurrency, formatSignedCurrency } from "lib/utils";
 import { PrivateProvider } from "providers/auth";
 import { GetDataProvider } from "providers/get-data";
-import { MonobankAccount } from "types/monobank";
+import { MonobankAccount, MonobankStatementItem } from "types/monobank";
 
-type Period = "7" | "31" | "all";
+type Period = "7" | "31" | "all" | "calendar";
 
 const historyDate = (value: number) => dayjs.unix(value).format("DD.MM.YYYY");
 
@@ -75,20 +80,44 @@ const MonobankPage = () => {
     const jars = clientInfo.data?.jars || [];
 
     const account = accounts.find((item) => item.id === selectedId) || accounts[0] || null;
-    const allTime = period === "all";
+    const calendarView = period === "calendar";
+    const allTime = period === "all" || calendarView;
     const range = useMemo(
         () => statementRange(allTime ? MONOBANK_MAX_STATEMENT_DAYS : Number(period), new Date(requestedAt)),
         [allTime, period, requestedAt],
     );
-    const statement = useMonobankStatement(token, allTime ? null : account?.id || null, range.from, range.to);
+    const statement = useMonobankStatement(token, account?.id || null, range.from, range.to, !allTime);
     const history = useMonobankHistory(token, account?.id || null, allTime);
 
     const items = useMemo(
-        () => (allTime ? history.items : statement.data || []),
+        () => (allTime ? mergeStatementItems(statement.data || [], history.items) : statement.data || []),
         [allTime, history.items, statement.data],
     );
     const oldestItem = history.items[history.items.length - 1];
     const summary = useMemo(() => summarizeStatement(items), [items]);
+
+    const [openItem, setOpenItem] = useState<MonobankStatementItem | null>(null);
+    const [itemOpen, setItemOpen] = useState(false);
+    const calendarEntries = useMemo(
+        () =>
+            calendarView
+                ? items.map((item) => ({
+                      id: item.id,
+                      date: item.time * 1000,
+                      amount: fromMinorUnits(item.amount),
+                      title: item.description || item.counterName || "",
+                      category: item.amount >= 0 ? "income" : categoryByMcc(item.mcc),
+                  }))
+                : [],
+        [calendarView, items],
+    );
+    const loadedFrom = Math.min(history.from ?? Infinity, statement.data ? range.from : Infinity);
+    const calendarFrom =
+        history.complete && items.length > 0
+            ? toDateKey(dayjs.unix(items[items.length - 1].time))
+            : Number.isFinite(loadedFrom)
+              ? toDateKey(dayjs.unix(loadedFrom).add(1, "day"))
+              : undefined;
 
     const lastFetched = Math.max(clientInfo.dataUpdatedAt || 0, statement.dataUpdatedAt || 0);
     const cooldownLeft = Math.max(0, Math.ceil((lastFetched + MONOBANK_COOLDOWN_MS - now) / 1000));
@@ -368,6 +397,7 @@ const MonobankPage = () => {
                                     { value: "7", label: t("period7") },
                                     { value: "31", label: t("period31") },
                                     { value: "all", label: t("periodAll") },
+                                    { value: "calendar", label: t("periodCalendar") },
                                 ]}
                             />
                         }
@@ -387,17 +417,38 @@ const MonobankPage = () => {
 
                         {account && items.length > 0 && <MissedOperations account={account} items={items} />}
 
-                        {summary.byCategory.length > 0 && (
+                        {!calendarView && summary.byCategory.length > 0 && (
                             <div className="mb-6">
                                 <CategoryBreakdown totals={summary.byCategory} spent={summary.spent} symbol={symbol} />
                             </div>
                         )}
 
-                        {(allTime ? history.items.length === 0 && history.loading : statement.isPending) && account ? (
+                        {(allTime ? items.length === 0 && history.loading : statement.isPending) && account ? (
                             <p className="text-ink-faint flex items-center gap-2 py-8 text-sm">
                                 <Loader2 className="size-4 animate-spin" />
                                 {t("loading")}
                             </p>
+                        ) : items.length > 0 && calendarView ? (
+                            <>
+                                <div className="panel w-full p-3 sm:p-6">
+                                    <SpendingCalendar
+                                        key={account?.id}
+                                        entries={calendarEntries}
+                                        symbol={symbol}
+                                        knownFrom={calendarFrom}
+                                        onEntryClick={(id) => {
+                                            setOpenItem(items.find((item) => item.id === id) ?? null);
+                                            setItemOpen(true);
+                                        }}
+                                    />
+                                </div>
+                                <StatementItemDialog
+                                    item={openItem}
+                                    accountCurrency={account?.currencyCode ?? 980}
+                                    open={itemOpen}
+                                    onClose={() => setItemOpen(false)}
+                                />
+                            </>
                         ) : items.length > 0 ? (
                             <StatementList items={items} accountCurrency={account?.currencyCode ?? 980} />
                         ) : (

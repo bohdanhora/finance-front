@@ -59,6 +59,7 @@ import { CategoryBreakdown } from "components/charts/category-breakdown";
 import { CategoryFilter } from "components/charts/category-filter";
 import { PeriodPicker } from "components/charts/period-picker";
 import { findMainIncome } from "lib/pay-cycle";
+import { SpendingCalendar } from "components/charts/spending-calendar";
 import { WeekdaySpending } from "components/charts/weekday-spending";
 import { useStatisticsPreferences } from "hooks/use-statistics-preferences";
 import { FinancialHealth } from "components/health/financial-health";
@@ -73,6 +74,7 @@ const paydayDate = (day: number) => {
 
 const StatisticsPage = () => {
     const t = useTranslations("statistics");
+    const tCalendar = useTranslations("spendingCalendar");
     const tCat = useTranslations("categories");
 
     const store = useStore();
@@ -117,6 +119,23 @@ const StatisticsPage = () => {
                 return !min || key < min ? key : min;
             }, undefined),
         [scopedTransactions],
+    );
+
+    const calendarEntries = useMemo(
+        () =>
+            visibleTransactions
+                .filter(
+                    (tx) =>
+                        tx.transactionType === TransactionEnum.EXPENSE || tx.transactionType === TransactionEnum.INCOME,
+                )
+                .map((tx) => ({
+                    id: tx.id,
+                    date: tx.date,
+                    amount: tx.transactionType === TransactionEnum.INCOME ? tx.value : -tx.value,
+                    title: tx.description,
+                    category: tx.categorie,
+                })),
+        [visibleTransactions],
     );
 
     const periodTransactions = useMemo(() => filterByPeriod(scopedTransactions, period), [scopedTransactions, period]);
@@ -487,6 +506,12 @@ const StatisticsPage = () => {
                                     )}
                                 </>
                             )}
+                        </div>
+                    </Section>
+
+                    <Section title={tCalendar("title")} description={tCalendar("description")}>
+                        <div className="panel w-full p-3 sm:p-6">
+                            <SpendingCalendar entries={calendarEntries} symbol={symbol} knownFrom={earliest} />
                         </div>
                     </Section>
 

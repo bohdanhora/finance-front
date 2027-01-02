@@ -58,6 +58,8 @@
         "tests/screenshot-import.test.ts",
         "tests/monobank-sync.test.ts",
         "lib/essential-link.ts",
-        "tests/essential-link.test.ts"
+        "tests/essential-link.test.ts",
+        "lib/spending-calendar.ts",
+        "tests/spending-calendar.test.ts"
     ]
 }
