@@ -21,15 +21,19 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "components/ui/dialog";
+import { EssentialLinkField } from "components/essential-link-field";
+import { formatTimeDraft } from "components/ui/date-picker";
 import { Input } from "components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "components/ui/select";
 import { TransactionEnum } from "constants/index";
 import { getCategoryLabel } from "constants/categories";
 import { Routes } from "constants/routes";
 import { useAssistantSettings } from "hooks/use-assistant-settings";
+import { useExchangeRates } from "hooks/use-exchange-rates";
 import { useSubmitTransaction } from "hooks/use-submit-transaction";
 import { defaultCardId } from "lib/cards";
 import { getCurrencySymbol } from "lib/currency";
+import { currentForeignAmount } from "lib/foreign-amount";
 import { readScreenshot, ScreenshotImage } from "lib/screenshot-image";
 import {
     buildRows,
@@ -40,15 +44,19 @@ import {
     MAX_SCREENSHOTS,
     MERCHANT_MEMORY_KEY,
     MerchantMemory,
+    normalizeTime,
     operationDate,
     parseMemory,
     savingOrder,
     screenshotGroups,
+    suggestBills,
+    withBill,
 } from "lib/screenshot-import";
 import { twMerge } from "lib/tw";
-import { formatCurrency } from "lib/utils";
+import { createTimeString, formatCurrency } from "lib/utils";
 import useStore from "store/general";
 import { ownQueueNow } from "store/offline";
+import { EssentialType } from "types/transactions";
 
 type Stage = "pick" | "reading" | "review";
 
@@ -75,6 +83,7 @@ export const ScreenshotImportDialog = () => {
     const currency = useStore((state) => state.userCurrency);
     const cardFilter = useStore((state) => state.selectedCardId);
     const { submit } = useSubmitTransaction();
+    const rates = useExchangeRates("sell");
 
     const [open, setOpen] = useState(false);
     const [stage, setStage] = useState<Stage>("pick");
@@ -140,7 +149,12 @@ export const ScreenshotImportDialog = () => {
                 setStage("pick");
                 return;
             }
-            setRows(built);
+            setRows(
+                suggestBills(built, useStore.getState().essentialsArray, {
+                    today,
+                    plannedOf,
+                }),
+            );
             setStage("review");
         } catch (scanError) {
             if (controller.signal.aborted) return;
@@ -153,10 +167,25 @@ export const ScreenshotImportDialog = () => {
     const update = (key: string, patch: Partial<ImportRow>) =>
         setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
 
+    const plannedOf = (bill: EssentialType) => currentForeignAmount(bill, currency, rates);
+
+    const setIncluded = (row: ImportRow, include: boolean) => {
+        if (!include) {
+            update(row.key, { include: false, essentialId: "" });
+            return;
+        }
+        const taken = new Set(rows.map((other) => other.essentialId).filter(Boolean));
+        const free = useStore.getState().essentialsArray.filter((bill) => !taken.has(bill.id));
+        const [next] = suggestBills([{ ...row, include: true }], free, { today, plannedOf });
+        update(row.key, next);
+    };
+
     const toggleType = (row: ImportRow) =>
         update(
             row.key,
-            row.type === "income" ? { type: "expense", category: "other" } : { type: "income", category: "income" },
+            row.type === "income"
+                ? { type: "expense", category: "other" }
+                : { type: "income", category: "income", essentialId: "" },
         );
 
     const setScreenshotCard = (screenshot: number, cardId: string) =>
@@ -180,12 +209,16 @@ export const ScreenshotImportDialog = () => {
                     categorie: row.type === "income" ? "income" : row.category,
                     description: row.description.trim(),
                     cardId: row.cardId || undefined,
+                    essentialId: (row.type === "expense" && row.essentialId) || undefined,
                 });
                 if (result.queued) {
                     queued += 1;
                 } else {
                     store.applyServerUpdate(result.response);
                     store.setTransactions(result.response.updatedItems);
+                    if (result.response.updatedEssentials) {
+                        store.setEssentialsArray(result.response.updatedEssentials);
+                    }
                     store.setSavingsOperations(result.response.updatedSavingsOperations);
                     added += 1;
                 }
@@ -210,7 +243,7 @@ export const ScreenshotImportDialog = () => {
         if (!row.match) return t("repeated");
         const values = {
             name: row.match.description || getCategoryLabel(row.match.categorie || "other", tCategory),
-            date: dayjs(row.match.date).format("DD.MM HH:mm"),
+            date: [dayjs(row.match.date).format("DD.MM"), createTimeString(row.match.date)].filter(Boolean).join(" "),
             amount: `${formatCurrency(row.match.value)} ${symbol}`,
         };
         return row.match.kind === "same" ? t("alreadySaved", values) : t("maybeSaved", values);
@@ -357,85 +390,25 @@ export const ScreenshotImportDialog = () => {
                                             <div
                                                 key={row.key}
                                                 className={twMerge(
-                                                    "grid gap-2 sm:grid-cols-12 sm:items-center",
+                                                    "border-rule grid gap-2 rounded-2xl border p-3",
                                                     !row.include && "opacity-60",
                                                 )}
                                             >
-                                                <div className="flex items-center gap-3 sm:col-span-4">
+                                                <div className="flex items-center gap-3">
                                                     <Checkbox
                                                         checked={row.include && !blocked}
                                                         disabled={blocked}
                                                         aria-label={t("include")}
-                                                        onCheckedChange={(value) =>
-                                                            update(row.key, { include: value === true })
-                                                        }
+                                                        onCheckedChange={(value) => setIncluded(row, value === true)}
                                                     />
                                                     <Input
                                                         value={row.description}
                                                         placeholder={t("descriptionPlaceholder")}
+                                                        className="min-w-0 flex-1"
                                                         onChange={(event) =>
                                                             update(row.key, { description: event.target.value })
                                                         }
                                                     />
-                                                </div>
-                                                <div className="flex items-center gap-2 pl-7 sm:col-span-3 sm:pl-0">
-                                                    <Input
-                                                        type="date"
-                                                        max={today}
-                                                        value={row.date}
-                                                        className="min-w-0"
-                                                        onChange={(event) =>
-                                                            update(row.key, {
-                                                                date: event.target.value,
-                                                                future: event.target.value > today,
-                                                            })
-                                                        }
-                                                    />
-                                                    {row.time && (
-                                                        <span className="text-ink-faint shrink-0 text-xs tabular-nums">
-                                                            {row.time}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <div className="pl-7 sm:col-span-2 sm:pl-0">
-                                                    {row.type === "income" ? (
-                                                        <span className="text-ink-muted text-sm">
-                                                            {getCategoryLabel("income", tCategory)}
-                                                        </span>
-                                                    ) : (
-                                                        <Select
-                                                            value={row.category}
-                                                            onValueChange={(category) => update(row.key, { category })}
-                                                        >
-                                                            <SelectTrigger className="w-full">
-                                                                <SelectValue />
-                                                            </SelectTrigger>
-                                                            <SelectContent>
-                                                                {IMPORT_CATEGORIES.map((key) => (
-                                                                    <SelectItem key={key} value={key}>
-                                                                        {getCategoryLabel(key, tCategory)}
-                                                                    </SelectItem>
-                                                                ))}
-                                                            </SelectContent>
-                                                        </Select>
-                                                    )}
-                                                </div>
-                                                <div className="flex items-center justify-between gap-2 pl-7 sm:col-span-3 sm:justify-end sm:pl-0">
-                                                    <Select
-                                                        value={row.cardId || fallbackCard}
-                                                        onValueChange={(cardId) => update(row.key, { cardId })}
-                                                    >
-                                                        <SelectTrigger className="w-32">
-                                                            <SelectValue />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {cards.map((card) => (
-                                                                <SelectItem key={card.id} value={card.id}>
-                                                                    {cardName(card)}
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
                                                     <button
                                                         type="button"
                                                         title={t(row.type === "income" ? "makeExpense" : "makeIncome")}
@@ -443,7 +416,7 @@ export const ScreenshotImportDialog = () => {
                                                             row.type === "income" ? "makeExpense" : "makeIncome",
                                                         )}
                                                         className={twMerge(
-                                                            "figure hover:bg-wash cursor-pointer rounded-lg px-1.5 py-1 text-sm whitespace-nowrap transition-colors",
+                                                            "figure hover:bg-wash shrink-0 cursor-pointer rounded-lg px-1.5 py-1 text-sm whitespace-nowrap transition-colors",
                                                             row.type === "income" && "text-good",
                                                         )}
                                                         onClick={() => toggleType(row)}
@@ -453,10 +426,106 @@ export const ScreenshotImportDialog = () => {
                                                         {row.foreign ? row.currency : symbol}
                                                     </button>
                                                 </div>
+                                                <div className="grid grid-cols-2 gap-2 sm:grid-cols-12 sm:pl-7">
+                                                    <div className="col-span-2 flex gap-2 sm:col-span-4">
+                                                        <Input
+                                                            type="date"
+                                                            max={today}
+                                                            value={row.date}
+                                                            className="min-w-0 flex-1 sm:h-10"
+                                                            onChange={(event) =>
+                                                                update(row.key, {
+                                                                    date: event.target.value,
+                                                                    future: event.target.value > today,
+                                                                })
+                                                            }
+                                                        />
+                                                        <Input
+                                                            type="text"
+                                                            inputMode="numeric"
+                                                            autoComplete="off"
+                                                            maxLength={5}
+                                                            placeholder="--:--"
+                                                            aria-label={t("time")}
+                                                            title={row.time ? undefined : t("noTime")}
+                                                            value={row.time}
+                                                            className="w-20 shrink-0 text-center font-mono sm:h-10"
+                                                            onFocus={(event) => event.currentTarget.select()}
+                                                            onChange={(event) =>
+                                                                update(row.key, {
+                                                                    time: formatTimeDraft(event.target.value),
+                                                                })
+                                                            }
+                                                            onBlur={() =>
+                                                                update(row.key, { time: normalizeTime(row.time) })
+                                                            }
+                                                        />
+                                                    </div>
+                                                    <div className="flex min-w-0 items-center sm:col-span-3">
+                                                        {row.type === "income" ? (
+                                                            <span className="text-ink-muted px-3 text-sm">
+                                                                {getCategoryLabel("income", tCategory)}
+                                                            </span>
+                                                        ) : (
+                                                            <Select
+                                                                value={row.category}
+                                                                onValueChange={(category) =>
+                                                                    update(row.key, { category })
+                                                                }
+                                                            >
+                                                                <SelectTrigger className="w-full min-w-0">
+                                                                    <SelectValue />
+                                                                </SelectTrigger>
+                                                                <SelectContent>
+                                                                    {IMPORT_CATEGORIES.map((key) => (
+                                                                        <SelectItem key={key} value={key}>
+                                                                            {getCategoryLabel(key, tCategory)}
+                                                                        </SelectItem>
+                                                                    ))}
+                                                                </SelectContent>
+                                                            </Select>
+                                                        )}
+                                                    </div>
+                                                    <div className="min-w-0 sm:col-span-2">
+                                                        <Select
+                                                            value={row.cardId || fallbackCard}
+                                                            onValueChange={(cardId) => update(row.key, { cardId })}
+                                                        >
+                                                            <SelectTrigger className="w-full min-w-0">
+                                                                <SelectValue />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                {cards.map((card) => (
+                                                                    <SelectItem key={card.id} value={card.id}>
+                                                                        <span className="truncate">
+                                                                            {cardName(card)}
+                                                                        </span>
+                                                                    </SelectItem>
+                                                                ))}
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
+                                                    {row.type === "expense" && row.include && !blocked && (
+                                                        <div className="col-span-2 min-w-0 sm:col-span-3">
+                                                            <EssentialLinkField
+                                                                compact
+                                                                value={row.essentialId}
+                                                                amount={row.amount}
+                                                                taken={rows
+                                                                    .filter((other) => other.key !== row.key)
+                                                                    .map((other) => other.essentialId)
+                                                                    .filter(Boolean)}
+                                                                onChange={(bill) =>
+                                                                    update(row.key, withBill(row, bill))
+                                                                }
+                                                            />
+                                                        </div>
+                                                    )}
+                                                </div>
                                                 {(row.duplicate || row.foreign || row.future || row.remembered) && (
                                                     <p
                                                         className={twMerge(
-                                                            "text-ink-faint pl-7 text-xs sm:col-span-12",
+                                                            "text-ink-faint pl-7 text-xs",
                                                             row.match?.kind === "maybe" && "text-warn",
                                                         )}
                                                     >

@@ -287,4 +287,4 @@ const DateObjectPicker = React.forwardRef<HTMLButtonElement, DateObjectPickerPro
 
 DateObjectPicker.displayName = "DateObjectPicker";
 
-export { DateObjectPicker, DatePicker };
+export { DateObjectPicker, DatePicker, formatTimeDraft };

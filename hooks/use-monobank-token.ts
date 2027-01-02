@@ -1,9 +1,15 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 import { useHydrated } from "hooks/use-hydrated";
-import { MONOBANK_TOKEN_EVENT, readMonobankToken } from "lib/monobank";
+import {
+    MONOBANK_TOKEN_EVENT,
+    monobankTokenList,
+    parseMonobankExtras,
+    readMonobankExtrasRaw,
+    readMonobankToken,
+} from "lib/monobank";
 
 const subscribe = (onChange: () => void) => {
     window.addEventListener(MONOBANK_TOKEN_EVENT, onChange);
@@ -14,9 +20,11 @@ const subscribe = (onChange: () => void) => {
     };
 };
 
-export const useMonobankToken = () => {
-    const token = useSyncExternalStore(subscribe, readMonobankToken, () => null);
+export const useMonobankTokens = () => {
+    const main = useSyncExternalStore(subscribe, readMonobankToken, () => null);
+    const extras = useSyncExternalStore(subscribe, readMonobankExtrasRaw, () => "[]");
+    const tokens = useMemo(() => monobankTokenList(main, parseMonobankExtras(extras)), [extras, main]);
     const ready = useHydrated();
 
-    return { token, ready, connected: Boolean(token) };
+    return { tokens, ready, connected: tokens.length > 0 };
 };

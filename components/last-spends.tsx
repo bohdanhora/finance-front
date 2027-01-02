@@ -31,6 +31,7 @@ import {
 import { Checkbox } from "./ui/checkbox";
 import { CheckedState } from "@radix-ui/react-checkbox";
 import { EditTransactionDialog } from "./dialogs/edit-transaction";
+import { BankDetailsDialog } from "./bank-details";
 import { RowMenu } from "./row-menu";
 import { isEssentialTransaction } from "lib/essential-category";
 import { toMoneyInput } from "lib/money";
@@ -100,6 +101,7 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
     const [reportDialogOpen, setReportDialogOpen] = useState(false);
 
     const [editingTx, setEditingTx] = useState<TransactionType | null>(null);
+    const [detailsTx, setDetailsTx] = useState<TransactionType | null>(null);
     const [editOpen, setEditOpen] = useState(false);
 
     const { mutateAsync: clearDataMutation, isPending: clearDataPending } = useClearData();
@@ -148,6 +150,9 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
                 const matchesCategory = selectedCategory === "all" || tx.categorie === selectedCategory;
                 const matchesSearch =
                     tx.description.toLocaleLowerCase().includes(normalized) ||
+                    [tx.bankDetails?.description, tx.bankDetails?.counterName, tx.bankDetails?.comment].some((part) =>
+                        part?.toLocaleLowerCase().includes(normalized),
+                    ) ||
                     categoryLabel(tx.categorie).toLocaleLowerCase().includes(normalized);
                 return matchesCategory && matchesSearch;
             })
@@ -604,8 +609,12 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
                                 <div className="group hover:bg-surface data-[state=open]:bg-surface flex items-center gap-2 rounded-2xl py-2 pl-2 transition-colors">
                                     <button
                                         type="button"
-                                        disabled={!editable}
+                                        disabled={!editable && !tx.bankDetails}
                                         onClick={() => {
+                                            if (!editable) {
+                                                setDetailsTx(tx);
+                                                return;
+                                            }
                                             setEditingTx(tx);
                                             setEditOpen(true);
                                         }}
@@ -682,6 +691,7 @@ export const LastSpends = ({ limit }: { limit?: number } = {}) => {
                     <span className="border-rule border-t-accent size-5 animate-spin rounded-full border-2" />
                 </div>
             )}
+            <BankDetailsDialog transaction={detailsTx} onClose={() => setDetailsTx(null)} />
             <EditTransactionDialog
                 transaction={editingTx}
                 open={editOpen}

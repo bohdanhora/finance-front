@@ -1,10 +1,12 @@
+import { MAIN_MONOBANK_TOKEN } from "lib/monobank";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { transactionsAxios } from "config/axios.instances";
 import { showAxiosError } from "lib/utils";
-import { Card } from "types/transactions";
+import { MonobankStatementItem } from "types/monobank";
+import { Card, TransactionType } from "types/transactions";
 
-export type MonobankLinkView = { accountId: string; cardId: string };
+export type MonobankLinkView = { accountId: string; cardId: string; tokenId?: string };
 
 export type MonobankLinksResponse = {
     links: MonobankLinkView[];
@@ -15,7 +17,7 @@ export type MonobankLinksResponse = {
     totalAmount?: number;
 };
 
-export type MonobankLinkPayload = MonobankLinkView & {
+export type MonobankLinkPayload = Omit<MonobankLinkView, "tokenId"> & {
     currencyCode: number;
     balance: number;
     creditLimit: number;
@@ -34,25 +36,65 @@ export const useSaveMonobankLinks = () => {
     const queryClient = useQueryClient();
     return useMutation({
         mutationKey: ["monobank-links", "save"],
-        mutationFn: async (links: MonobankLinkPayload[]): Promise<MonobankLinksResponse> =>
-            (await transactionsAxios.put("monobank/links", { links })).data,
+        mutationFn: async ({
+            links,
+            tokenId,
+        }: {
+            links: MonobankLinkPayload[];
+            tokenId: string;
+        }): Promise<MonobankLinksResponse> =>
+            (
+                await transactionsAxios.put("monobank/links", {
+                    links,
+                    ...(tokenId === MAIN_MONOBANK_TOKEN ? {} : { tokenId }),
+                })
+            ).data,
         onSuccess: (data) => queryClient.setQueryData(KEY, data),
         onError: showAxiosError,
     });
 };
 
+export type BankItemPayload = Pick<MonobankStatementItem, "id" | "time" | "amount" | "balance"> &
+    Partial<
+        Pick<
+            MonobankStatementItem,
+            | "description"
+            | "comment"
+            | "mcc"
+            | "operationAmount"
+            | "currencyCode"
+            | "cashbackAmount"
+            | "commissionRate"
+            | "receiptId"
+            | "counterName"
+        >
+    >;
+
+export const bankItemPayload = (item: MonobankStatementItem): BankItemPayload => ({
+    id: item.id,
+    time: item.time,
+    amount: item.amount,
+    balance: item.balance,
+    description: item.description,
+    comment: item.comment,
+    mcc: item.mcc,
+    operationAmount: item.operationAmount,
+    currencyCode: item.currencyCode,
+    cashbackAmount: item.cashbackAmount,
+    commissionRate: item.commissionRate,
+    receiptId: item.receiptId,
+    counterName: item.counterName,
+});
+
+export const sendBankDetails = async (
+    items: BankItemPayload[],
+): Promise<{ updated: number; updatedTransactions: TransactionType[] }> =>
+    (await transactionsAxios.post("monobank/details", { items })).data;
+
 export type MonobankImportPayload = {
     accountId: string;
     balance: number;
-    items: {
-        id: string;
-        time: number;
-        description?: string;
-        comment?: string;
-        mcc?: number;
-        amount: number;
-        balance: number;
-    }[];
+    items: BankItemPayload[];
 };
 
 export const useImportMonobankOperations = () => {

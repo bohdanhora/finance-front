@@ -173,6 +173,18 @@ export type TransactionTotals = {
     totalSpend: number;
 };
 
+export type BankDetails = {
+    description?: string;
+    comment?: string;
+    counterName?: string;
+    receiptId?: string;
+    mcc?: number;
+    operationAmount?: number;
+    operationCurrency?: number;
+    cashback?: number;
+    commission?: number;
+};
+
 export type TransactionType = {
     transactionType: TransactionEnum;
     description: string;
@@ -190,6 +202,7 @@ export type TransactionType = {
     toCardId?: string;
     countsTransferLimit?: boolean;
     source?: "monobank";
+    bankDetails?: BankDetails | null;
     bankId?: string;
     bankPairId?: string;
 };
@@ -301,6 +314,7 @@ export type NewTransactionPaymentsPayload = {
     savingsAmount?: number;
     cardId?: string;
     countsTransferLimit?: boolean;
+    essentialId?: string;
 };
 
 export type NewTransactionResponseType = {
@@ -311,6 +325,7 @@ export type NewTransactionResponseType = {
         totalSpend: number;
     };
     updatedItems: TransactionType[] | [];
+    updatedEssentials?: EssentialType[];
     updatedSavingsOperations: SavingsOperation[];
     updatedCards?: Card[];
 };
@@ -427,9 +442,12 @@ export type StatisticsPreferences = {
     dailyLimits: Record<string, number>;
 };
 
+export type MonobankExtraToken = { id: string; name: string; token: string };
+
 export type ConnectionsResponse = {
     assistant: AssistantPreferences | null;
     monobankToken: string | null;
+    monobankExtras?: MonobankExtraToken[];
     statistics?: StatisticsPreferences | null;
 };
 

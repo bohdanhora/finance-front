@@ -35,6 +35,7 @@ import useStore from "store/general";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "components/ui/select";
 import { CardSelect } from "components/cards/card-select";
 import { TransferLimitField } from "components/cards/transfer-limit-field";
+import { BankDetailsList } from "components/bank-details";
 import { EssentialLinkField } from "components/essential-link-field";
 import { cardIdOf } from "lib/cards";
 import { canPayBill } from "lib/essential-link";
@@ -369,6 +370,10 @@ export const EditTransactionDialog = ({ transaction, open, onOpenChange, onSubmi
                                 </FormItem>
                             )}
                         />
+
+                        {transaction?.bankDetails && (
+                            <BankDetailsList details={transaction.bankDetails} value={transaction.value} />
+                        )}
 
                         <DialogFooter>
                             <DialogClose asChild>

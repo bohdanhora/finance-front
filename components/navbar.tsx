@@ -26,7 +26,7 @@ import { ChoooseCurrency } from "./dialogs/choose-currency";
 import { AssistantChat } from "./assistant/assistant-chat";
 import { OfflineQueue } from "./offline-queue";
 import { OfflineStatus } from "./offline-status";
-import { useMonobankToken } from "hooks/use-monobank-token";
+import { useMonobankTokens } from "hooks/use-monobank-token";
 import { CALCULATOR_TOGGLE_EVENT } from "./calculator/desktop-calculator";
 import { NavbarActionsMenu } from "./navbar-actions-menu";
 import { MobileNav, type NavItem } from "./mobile-nav";
@@ -48,7 +48,7 @@ export const Navbar = () => {
     const setEur = useBankStore((state) => state.setEur);
     const generalStore = useStore();
     const tNav = useTranslations("navbar");
-    const { connected: monobankConnected } = useMonobankToken();
+    const { connected: monobankConnected } = useMonobankTokens();
     const isMobile = useIsMobile();
 
     const userCurrency = generalStore.userCurrency;

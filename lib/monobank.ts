@@ -1,8 +1,11 @@
 import { CategoryKey } from "../constants/categories";
+import { MonobankExtraToken } from "../types/transactions";
 import { MonobankAccount, MonobankJar, MonobankStatementItem } from "../types/monobank";
 
 export const MONOBANK_TOKEN_STORAGE_KEY = "monobank-token";
 export const MONOBANK_PROFILE_STORAGE_KEY = "monobank-profile";
+export const MONOBANK_EXTRAS_STORAGE_KEY = "monobank-extra-tokens";
+export const MAIN_MONOBANK_TOKEN = "main";
 export const MONOBANK_TOKEN_EVENT = "finance:monobank-token";
 
 export const MONOBANK_COOLDOWN_MS = 60 * 1000;
@@ -33,6 +36,46 @@ export const clearMonobankToken = () => {
     clearMonobankHistory();
     window.dispatchEvent(new Event(MONOBANK_TOKEN_EVENT));
 };
+
+export const readMonobankExtrasRaw = (): string => {
+    if (typeof window === "undefined") return "[]";
+
+    try {
+        return localStorage.getItem(MONOBANK_EXTRAS_STORAGE_KEY) || "[]";
+    } catch {
+        return "[]";
+    }
+};
+
+export const parseMonobankExtras = (raw: string): MonobankExtraToken[] => {
+    try {
+        const parsed = JSON.parse(raw) as unknown;
+        return Array.isArray(parsed)
+            ? parsed.filter(
+                  (item): item is MonobankExtraToken => typeof item?.id === "string" && typeof item?.token === "string",
+              )
+            : [];
+    } catch {
+        return [];
+    }
+};
+
+export const saveMonobankExtras = (extras: MonobankExtraToken[]) => {
+    const next = JSON.stringify(extras);
+    if (next === readMonobankExtrasRaw()) return;
+    try {
+        localStorage.setItem(MONOBANK_EXTRAS_STORAGE_KEY, next);
+    } catch {}
+    window.dispatchEvent(new Event(MONOBANK_TOKEN_EVENT));
+};
+
+export const monobankTokenList = (main: string | null, extras: MonobankExtraToken[]): MonobankExtraToken[] => [
+    ...(main ? [{ id: MAIN_MONOBANK_TOKEN, name: "", token: main }] : []),
+    ...extras,
+];
+
+export const monobankTokenName = (item: MonobankExtraToken) =>
+    item.name || (item.id === MAIN_MONOBANK_TOKEN && readMonobankProfile()?.name) || `…${item.token.slice(-4)}`;
 
 export type MonobankProfileSnapshot = {
     name: string;
@@ -489,8 +532,7 @@ export const applyHistoryWindow = (
         to: history.to === null ? window.to : Math.max(history.to, window.to),
         gap: partial ? { from: window.from, to: oldest } : null,
         emptyWindows,
-        complete:
-            history.complete || emptyWindows >= MONOBANK_HISTORY_EMPTY_LIMIT || from <= MONOBANK_HISTORY_FLOOR,
+        complete: history.complete || emptyWindows >= MONOBANK_HISTORY_EMPTY_LIMIT || from <= MONOBANK_HISTORY_FLOOR,
     };
 };
 

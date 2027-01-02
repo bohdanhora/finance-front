@@ -10,7 +10,7 @@ import { setNewTransaction } from "api/main";
 import { Button } from "components/ui/button";
 import { getCurrencySymbol } from "lib/currency";
 import { isNetworkError } from "lib/offline-queue";
-import { formatCurrency } from "lib/utils";
+import { createTimeString, formatCurrency } from "lib/utils";
 import { useMounted, useOnline } from "hooks/use-online";
 import useStore from "store/general";
 import useOfflineStore, { ownQueueNow, useOwnQueue } from "store/offline";
@@ -52,6 +52,7 @@ export const OfflineQueue = () => {
                     const store = useStore.getState();
                     store.applyServerUpdate(response);
                     store.setTransactions(response.updatedItems);
+                    if (response.updatedEssentials) store.setEssentialsArray(response.updatedEssentials);
                     store.setSavingsOperations(response.updatedSavingsOperations);
                     remove(item.id);
                     sent += 1;
@@ -101,7 +102,9 @@ export const OfflineQueue = () => {
                         {queue.map((item) => (
                             <li key={item.id} className="flex items-center gap-3 text-xs">
                                 <span className="text-ink-muted shrink-0 font-mono tabular-nums">
-                                    {dayjs(item.payload.date).format("DD.MM HH:mm")}
+                                    {[dayjs(item.payload.date).format("DD.MM"), createTimeString(item.payload.date)]
+                                        .filter(Boolean)
+                                        .join(" ")}
                                 </span>
                                 <span className="min-w-0 flex-1 truncate">
                                     {item.payload.description || item.payload.categorie}

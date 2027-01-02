@@ -26,9 +26,10 @@ export const fetchClientInfo = async (token: string): Promise<MonobankClientInfo
     return res.data;
 };
 
-let lastStatementRequest = 0;
+const lastStatementRequest = new Map<string, number>();
 
-export const statementCooldownLeft = () => Math.max(0, lastStatementRequest + MONOBANK_COOLDOWN_MS - Date.now());
+export const statementCooldownLeft = (token: string) =>
+    Math.max(0, (lastStatementRequest.get(token) ?? 0) + MONOBANK_COOLDOWN_MS - Date.now());
 
 export const isPeriodRejected = (error: unknown) => (error as AxiosError)?.response?.status === 400;
 
@@ -38,7 +39,7 @@ export const fetchStatement = async (
     from: number,
     to: number,
 ): Promise<MonobankStatementItem[]> => {
-    lastStatementRequest = Date.now();
+    lastStatementRequest.set(token, Date.now());
     const res = await monobankAxios.get<MonobankStatementItem[]>(`/statement/${account}/${from}/${to}`, {
         headers: { "X-Token": token },
     });

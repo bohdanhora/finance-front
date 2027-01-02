@@ -10,10 +10,12 @@ import {
     guessCard,
     isDuplicate,
     matchExisting,
+    normalizeTime,
     operationDate,
     parseScan,
     savingOrder,
     screenshotGroups,
+    suggestBills,
 } from "../lib/screenshot-import";
 
 const scanned = {
@@ -183,9 +185,61 @@ test("an operation repeated on an overlapping screenshot is marked as a duplicat
     );
 });
 
-test("operationDate uses the shown time or noon", () => {
+test("operationDate uses the shown time or the start of the day", () => {
     assert.equal(operationDate({ date: "2026-12-17", time: "09:41" }).getHours(), 9);
-    assert.equal(operationDate({ date: "2026-12-17", time: "" }).getHours(), 12);
+    assert.equal(operationDate({ date: "2026-12-17", time: "" }).getHours(), 0);
+    assert.equal(operationDate({ date: "2026-12-17", time: "09:" }).getHours(), 0);
+});
+
+test("normalizeTime reads the ways banks write time", () => {
+    assert.deepEqual(
+        ["09:41", "9:41", "9.41", "18:05:33", "9:41 PM", "12:10 am", "25:00", "вчера", ""].map(normalizeTime),
+        ["09:41", "09:41", "09:41", "18:05", "21:41", "00:10", "", "", ""],
+    );
+});
+
+test("suggestBills links each bill once, by name and close amount or by the exact amount", () => {
+    const operation = (merchant: string, amount: number, date = "2026-12-17") => ({
+        screenshot: 1,
+        bank: "",
+        card: "",
+        date,
+        time: "",
+        amount,
+        currency: "UAH",
+        type: "expense",
+        merchant,
+        category: "other",
+        note: "",
+    });
+    const rows = buildRows(
+        parseScan(
+            {
+                operations: [
+                    operation("АТБ", 1060),
+                    operation("Claude", 1095.59),
+                    operation("Kyivstar", 300),
+                    operation("Сільпо", 300),
+                    operation("Claude", 1095.59, "2026-11-17"),
+                ],
+            },
+            1,
+        ),
+        [],
+        { today: "2026-12-18", currency: "uah", cardFor: () => "card" },
+    );
+    const bills = [
+        { id: "claude", title: "Claude подписка", amount: 1060, checked: false, category: "subscriptions" },
+        { id: "net", title: "Интернет", amount: 300, checked: false },
+        { id: "paid", title: "Kyivstar", amount: 300, checked: true },
+    ];
+    const linked = suggestBills(rows, bills, { today: "2026-12-18" });
+    assert.deepEqual(
+        linked.map((row) => row.essentialId),
+        ["", "claude", "net", "", ""],
+    );
+    assert.equal(linked[1].category, "subscriptions");
+    assert.equal(linked[2].category, "other");
 });
 
 test("screenshotGroups counts rows and keeps the bank of each screenshot", () => {

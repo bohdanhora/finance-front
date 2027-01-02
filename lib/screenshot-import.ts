@@ -1,4 +1,5 @@
 import { EXPENSE_CATEGORY_KEYS } from "../constants/categories";
+import { EssentialType } from "../types/transactions";
 
 export type ScannedOperation = {
     screenshot: number;
@@ -19,6 +20,7 @@ export type ImportRow = ScannedOperation & {
     include: boolean;
     cardId: string;
     description: string;
+    essentialId: string;
     duplicate: boolean;
     match: ExistingMatch | null;
     remembered: boolean;
@@ -95,7 +97,7 @@ export const SCAN_SCHEMA = {
 export const scanInstructions = (today: string, count: number) =>
     [
         `You read screenshots of banking apps and list every money operation visible on them. There are ${count} screenshots, numbered from 1 in the order given. They can come from different banks and cards.`,
-        `Today is ${today}. Resolve relative dates such as "today", "yesterday", "сьогодні", "вчора", "сегодня", "вчера" and dates without a year against today; an operation is never later than today. Operations take the date of the nearest date heading above them. Write date as YYYY-MM-DD and time as HH:mm, or an empty string when no time is shown.`,
+        `Today is ${today}. Resolve relative dates such as "today", "yesterday", "сьогодні", "вчора", "сегодня", "вчера" and dates without a year against today; an operation is never later than today. Operations take the date of the nearest date heading above them. Write date as YYYY-MM-DD and time as HH:mm, or an empty string when no time is shown. Look for the time of each operation carefully: it can stand under the name, next to the date, or under the amount, in small grey text; convert AM and PM to 24 hours. Never use the clock in the phone's status bar and never invent a time.`,
         'Direction: money out is an expense, money in is income. Amounts shown in green, with a plus sign, or without a minus in a list where spending has a minus are income: top-ups, transfers from people, salary, refunds, cashback withdrawn to the card. For income, amount is the sum that came in, not a figure quoted in its title (for "Виведення кешбеку 785.02₴" shown as +604.47 the amount is 604.47).',
         "Skip lines that are not a completed operation: cancelled, declined or reversed ones (marked Cancelled, Скасовано, Відхилено, Отменено, often in red), service messages without an amount such as a raised credit limit, balances, cashback totals and ads. Keep operations marked Amount changed or Сума змінена with the amount shown.",
         "Some apps show the bank's category on the first line and the merchant below it (for example Taxi over BOLT.EU/O/2612121443 Tallinn EE). Then merchant is the shop from the second line, made readable: drop city names, country codes such as UAUA or EE, order numbers and payment processor prefixes (Bolt, EasyPay transport, Pyana Vyishnya, EVA). When an app shows only the shop name, use it as written, still without payment processor prefixes such as LIQPAY*, WFP* or legal forms such as TOV, ТОВ, FOP (LIQPAY*TOV Ashan Ukray becomes Ashan Ukray). A legal entity name often differs from the shop brand people know, so do not rename it to a brand you guess; keep the name that is written.",
@@ -134,6 +136,15 @@ export const cleanMerchant = (value: string) => {
     return result || value.trim();
 };
 
+export const normalizeTime = (value: string) => {
+    const match = /^(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s*([ap])?\.?(?:m\.?)?$/i.exec(value.trim());
+    if (!match) return "";
+    const half = match[3]?.toLowerCase();
+    const hours = half ? (Number(match[1]) % 12) + (half === "p" ? 12 : 0) : Number(match[1]);
+    const minutes = Number(match[2]);
+    return hours > 23 || minutes > 59 ? "" : `${String(hours).padStart(2, "0")}:${match[2]}`;
+};
+
 const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 
 export const parseScan = (raw: unknown, screenshots: number): ScannedOperation[] => {
@@ -148,7 +159,6 @@ export const parseScan = (raw: unknown, screenshots: number): ScannedOperation[]
 
         const type = entry.type === "income" ? "income" : "expense";
         const category = text(entry.category, 40);
-        const time = text(entry.time, 5);
         const screenshot = Math.trunc(Number(entry.screenshot));
 
         return [
@@ -157,7 +167,7 @@ export const parseScan = (raw: unknown, screenshots: number): ScannedOperation[]
                 bank: text(entry.bank, 40),
                 card: text(entry.card, 40),
                 date,
-                time: /^\d{2}:\d{2}$/.test(time) ? time : "",
+                time: normalizeTime(text(entry.time, 12)),
                 amount,
                 currency: text(entry.currency, 3).toUpperCase(),
                 type,
@@ -242,7 +252,7 @@ export const isDuplicate = (
 
 export const operationDate = (row: Pick<ScannedOperation, "date" | "time">) => {
     const [year, month, day] = row.date.split("-").map(Number);
-    const [hours, minutes] = row.time ? row.time.split(":").map(Number) : [12, 0];
+    const [hours, minutes] = (normalizeTime(row.time) || "00:00").split(":").map(Number);
     return new Date(year, month - 1, day, hours, minutes);
 };
 
@@ -292,6 +302,54 @@ export const learnMerchants = (
     return next;
 };
 
+const importCategoryOf = (bill: Pick<EssentialType, "category">, fallback: string) =>
+    bill.category && IMPORT_CATEGORY_SET.has(bill.category) ? bill.category : fallback;
+
+export const withBill = (row: ImportRow, bill: EssentialType | null): Partial<ImportRow> => ({
+    essentialId: bill?.id ?? "",
+    ...(bill ? { category: importCategoryOf(bill, row.category) } : {}),
+});
+
+export const suggestBills = (
+    rows: ImportRow[],
+    bills: EssentialType[],
+    options: { today: string; plannedOf?: (bill: EssentialType) => number },
+): ImportRow[] => {
+    const plannedOf = options.plannedOf ?? ((bill: EssentialType) => bill.amount);
+    const month = options.today.slice(0, 7);
+    const chosen = new Map<string, EssentialType>();
+    const free = new Set(bills.filter((bill) => !bill.checked && plannedOf(bill) > 0));
+    const fits = (row: ImportRow) =>
+        row.include && row.type === "expense" && row.date.slice(0, 7) === month && !chosen.has(row.key);
+    const named = (row: ImportRow, bill: EssentialType) =>
+        similarNames(bill.title, row.merchant) || similarNames(bill.title, row.description);
+    const exact = (row: ImportRow, bill: EssentialType) => Math.abs(plannedOf(bill) - row.amount) < 0.005;
+    const close = (row: ImportRow, bill: EssentialType) =>
+        Math.abs(plannedOf(bill) - row.amount) <= plannedOf(bill) * 0.1;
+    const rules = [
+        (row: ImportRow, bill: EssentialType) => named(row, bill) && exact(row, bill),
+        (row: ImportRow, bill: EssentialType) => named(row, bill) && close(row, bill),
+        exact,
+    ];
+
+    for (const rule of rules) {
+        for (const row of rows) {
+            if (!fits(row)) continue;
+            const bill = [...free].find((candidate) => rule(row, candidate));
+            if (!bill) continue;
+            chosen.set(row.key, bill);
+            free.delete(bill);
+        }
+    }
+
+    return rows.map((row) => {
+        const bill = chosen.get(row.key);
+        if (!bill) return row;
+        const category = importCategoryOf(bill, row.category);
+        return { ...row, essentialId: bill.id, category, suggested: { ...row.suggested, category } };
+    });
+};
+
 export const buildRows = (
     operations: ScannedOperation[],
     existing: ExistingOperation[],
@@ -328,6 +386,7 @@ export const buildRows = (
             include: !duplicate && !future && !foreign,
             cardId: options.cardFor(operation.screenshot),
             description,
+            essentialId: "",
             category,
             remembered: Boolean(known),
             suggested: { description, category },

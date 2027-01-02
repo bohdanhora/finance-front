@@ -1,6 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { transactionsAxios } from "config/axios.instances";
-import { AssistantPreferences, ConnectionsResponse, StatisticsPreferences } from "types/transactions";
+import {
+    AssistantPreferences,
+    ConnectionsResponse,
+    MonobankExtraToken,
+    StatisticsPreferences,
+} from "types/transactions";
 
 export const CONNECTIONS_QUERY_KEY = ["connections"];
 
@@ -33,6 +38,16 @@ export const putMonobankToken = async (token: string) => {
     await transactionsAxios.put("connections/monobank", { token });
 };
 
+const postMonobankExtra = async (token: string, name: string): Promise<MonobankExtraToken[]> => {
+    const res = await transactionsAxios.post("connections/monobank/extra", { token, name });
+    return res.data.monobankExtras;
+};
+
+const deleteMonobankExtra = async (id: string): Promise<MonobankExtraToken[]> => {
+    const res = await transactionsAxios.delete(`connections/monobank/extra/${id}`);
+    return res.data.monobankExtras;
+};
+
 const deleteMonobankToken = async () => {
     await transactionsAxios.delete("connections/monobank");
 };
@@ -57,6 +72,16 @@ export const useConnectionsActions = () => {
         clearMonobankToken: async () => {
             await deleteMonobankToken();
             patch({ monobankToken: null });
+        },
+        addMonobankExtra: async (token: string, name: string) => {
+            const monobankExtras = await postMonobankExtra(token, name);
+            patch({ monobankExtras });
+            return monobankExtras;
+        },
+        removeMonobankExtra: async (id: string) => {
+            const monobankExtras = await deleteMonobankExtra(id);
+            patch({ monobankExtras });
+            return monobankExtras;
         },
     };
 };

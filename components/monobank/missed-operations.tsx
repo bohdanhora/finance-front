@@ -1,17 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import dayjs from "dayjs";
 import { Loader2, Plus } from "lucide-react";
 import { toast } from "react-toastify";
 
-import { useImportMonobankOperations, useMonobankLinks } from "api/monobank-sync";
+import { bankItemPayload, sendBankDetails, useImportMonobankOperations, useMonobankLinks } from "api/monobank-sync";
 import { useCardName } from "components/cards/card-face";
 import { Button } from "components/ui/button";
 import { Checkbox } from "components/ui/checkbox";
 import { currencySymbolByCode } from "lib/monobank";
-import { MISSED_DAYS, missedOperations } from "lib/monobank-sync";
+import { itemsWithoutDetails, MISSED_DAYS, missedOperations } from "lib/monobank-sync";
 import { twMerge } from "lib/tw";
 import { formatCurrency } from "lib/utils";
 import useStore from "store/general";
@@ -26,6 +26,21 @@ export const MissedOperations = ({ account, items }: { account: MonobankAccount;
     const { data } = useMonobankLinks(true);
     const importOperations = useImportMonobankOperations();
     const [skipped, setSkipped] = useState<Record<string, boolean>>({});
+
+    const sent = useRef(new Set<string>());
+    useEffect(() => {
+        const waiting = itemsWithoutDetails(items, transactions)
+            .filter((item) => !sent.current.has(item.id))
+            .slice(0, 500);
+        if (!waiting.length) return;
+        waiting.forEach((item) => sent.current.add(item.id));
+        sendBankDetails(waiting.map(bankItemPayload)).then(
+            ({ updated, updatedTransactions }) => {
+                if (updated) useStore.getState().setTransactions(updatedTransactions);
+            },
+            () => undefined,
+        );
+    }, [items, transactions]);
 
     const link = data?.links.find((item) => item.accountId === account.id);
     const card = link ? cards.find((item) => item.id === link.cardId) : undefined;
@@ -47,15 +62,7 @@ export const MissedOperations = ({ account, items }: { account: MonobankAccount;
         const result = await importOperations.mutateAsync({
             accountId: account.id,
             balance: newest?.balance ?? account.balance,
-            items: chosen.map(({ item }) => ({
-                id: item.id,
-                time: item.time,
-                description: item.description,
-                comment: item.comment,
-                mcc: item.mcc,
-                amount: item.amount,
-                balance: item.balance,
-            })),
+            items: items.filter((item) => chosen.some((row) => row.item.id === item.id)).map(bankItemPayload),
         });
         setSkipped({});
         toast.success(t("missedAdded", { count: result.added + result.linked }));

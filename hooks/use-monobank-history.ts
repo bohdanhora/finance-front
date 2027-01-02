@@ -47,7 +47,7 @@ export const useMonobankHistory = (token: string | null, accountId: string | nul
         if (!window) return;
 
         let cancelled = false;
-        const left = statementCooldownLeft();
+        const left = statementCooldownLeft(token);
 
         const timer = setTimeout(
             async () => {

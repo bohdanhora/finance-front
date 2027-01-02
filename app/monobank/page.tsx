@@ -23,15 +23,17 @@ import { Section, StatGrid } from "components/wrappers/section";
 import { PageHeader, PageShell } from "components/wrappers/page-header";
 import { Routes } from "constants/routes";
 import { useMonobankHistory } from "hooks/use-monobank-history";
-import { useMonobankToken } from "hooks/use-monobank-token";
+import { useMonobankTokens } from "hooks/use-monobank-token";
 import {
     accountLabel,
     currencySymbolByCode,
     currencyNameByCode,
     fromMinorUnits,
     jarProgress,
+    MAIN_MONOBANK_TOKEN,
     MONOBANK_COOLDOWN_MS,
     MONOBANK_MAX_STATEMENT_DAYS,
+    monobankTokenName,
     saveMonobankProfile,
     statementRange,
     summarizeStatement,
@@ -57,7 +59,11 @@ const sortAccounts = (accounts: MonobankAccount[]) =>
 const MonobankPage = () => {
     const t = useTranslations("monobank");
     const queryClient = useQueryClient();
-    const { token, ready, connected } = useMonobankToken();
+    const { tokens, ready, connected } = useMonobankTokens();
+    const [tokenChoice, setTokenChoice] = useState<string | null>(null);
+    const activeToken = tokens.find((item) => item.id === tokenChoice) ?? tokens[0] ?? null;
+    const token = activeToken?.token ?? null;
+    const isMainToken = activeToken?.id === MAIN_MONOBANK_TOKEN;
 
     const [period, setPeriod] = useState<Period>("31");
     const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -95,19 +101,20 @@ const MonobankPage = () => {
     }, [cooldownLeft, now]);
 
     useEffect(() => {
-        if (!clientInfo.data) return;
+        if (!clientInfo.data || !isMainToken) return;
 
         saveMonobankProfile({
             name: clientInfo.data.name || "",
             accounts: clientInfo.data.accounts?.length || 0,
             jars: clientInfo.data.jars?.length || 0,
         });
-    }, [clientInfo.data]);
+    }, [clientInfo.data, isMainToken]);
 
     const refresh = () => {
         setNow(Date.now());
         setRequestedAt(Date.now());
-        void queryClient.invalidateQueries({ queryKey: ["monobank"] });
+        void queryClient.invalidateQueries({ queryKey: ["monobank", "client-info", token?.slice(-6)] });
+        void queryClient.invalidateQueries({ queryKey: ["monobank", "statement", token?.slice(-6)] });
     };
 
     const error = clientInfo.error || (allTime ? history.error : statement.error);
@@ -185,6 +192,15 @@ const MonobankPage = () => {
                         }
                     />
 
+                    {tokens.length > 1 && activeToken && (
+                        <ViewSwitcher
+                            className="self-start"
+                            value={activeToken.id}
+                            onChange={setTokenChoice}
+                            options={tokens.map((item) => ({ value: item.id, label: monobankTokenName(item) }))}
+                        />
+                    )}
+
                     <p className="label flex items-center gap-2">
                         <Eye className="text-accent size-3.5" />
                         {t("readOnlyBadge")}
@@ -237,9 +253,16 @@ const MonobankPage = () => {
                         </StatGrid>
                     )}
 
-                    {token && accounts.length > 0 && (
+                    {activeToken && accounts.length > 0 && (
                         <section className="panel p-5">
-                            <MonobankCardSync token={token} knownAccounts={accounts} startOpen bare />
+                            <MonobankCardSync
+                                key={activeToken.id}
+                                token={activeToken.token}
+                                tokenId={activeToken.id}
+                                knownAccounts={accounts}
+                                startOpen
+                                bare
+                            />
                         </section>
                     )}
 

@@ -45,4 +45,7 @@ export type MonobankStatementItem = {
     receiptId?: string;
     comment?: string;
     counterName?: string;
+    counterIban?: string;
+    counterEdrpou?: string;
+    invoiceId?: string;
 };

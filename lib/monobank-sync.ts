@@ -128,6 +128,15 @@ export const guessLinks = (
     return result;
 };
 
+export const linksByToken = <T extends { accountId: string; tokenId?: string }>(
+    links: T[],
+    tokenId: string,
+    mainId: string,
+) => ({
+    own: links.filter((link) => (link.tokenId ?? mainId) === tokenId),
+    other: links.filter((link) => (link.tokenId ?? mainId) !== tokenId),
+});
+
 export const MERGED_WITH_BANK = "Transaction already came from the bank";
 
 export const cardsKeptByBank = <T extends { id: string; balance: number }>(
@@ -142,6 +151,27 @@ export const cardsKeptByBank = <T extends { id: string; balance: number }>(
             touched.includes(card.id) && before.some((item) => item.id === card.id && item.balance === card.balance),
     );
 };
+
+export const itemsWithoutDetails = <T extends { id: string }>(
+    items: T[],
+    transactions: (Pick<SyncTransaction, "id" | "transactionType" | "bankId"> & { bankDetails?: unknown })[],
+): T[] => {
+    const waiting = new Set(
+        transactions
+            .filter((item) => item.transactionType !== "transfer" && !item.bankDetails)
+            .flatMap((item) => [item.bankId, item.id.startsWith("mono-") ? item.id.slice(5) : undefined])
+            .filter(Boolean),
+    );
+    return items.filter((item) => waiting.has(item.id));
+};
+
+export const savedBankOperation = <T extends Pick<SyncTransaction, "id" | "bankId" | "bankPairId">>(
+    statementId: string,
+    transactions: T[],
+): T | undefined =>
+    transactions.find(
+        (item) => item.id === `mono-${statementId}` || item.bankId === statementId || item.bankPairId === statementId,
+    );
 
 export const MISSED_DAYS = 7;
 

@@ -4,7 +4,7 @@ import { useEffect } from "react";
 
 import { putAssistantPreferences, putMonobankToken, useConnections } from "api/connections";
 import { applyAssistantPreferences, hasAssistantPreferences, readAssistantPreferences } from "lib/assistant/storage";
-import { clearMonobankToken, readMonobankToken, saveMonobankToken } from "lib/monobank";
+import { clearMonobankToken, readMonobankToken, saveMonobankExtras, saveMonobankToken } from "lib/monobank";
 
 const CONNECTIONS_SYNCED_STORAGE_KEY = "connections-synced";
 
@@ -38,6 +38,8 @@ export const useConnectionsSync = () => {
             if (firstSync) uploads.push(putMonobankToken(localToken));
             else clearMonobankToken();
         }
+
+        if (data.monobankExtras) saveMonobankExtras(data.monobankExtras);
 
         if (data.assistant) {
             applyAssistantPreferences(data.assistant);
